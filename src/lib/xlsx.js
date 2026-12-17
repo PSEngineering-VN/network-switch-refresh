@@ -33,7 +33,8 @@ function sheetName(prefix, label) {
 
 function addTable(ws, ref, columns, rows) {
   ws.addTable({
-    name: `T${++tableSeq}`, ref, headerRow: true,
+    // Excel rejects table names that look like cell references ("T1", "AB12") and repairs the file.
+    name: `PortTable_${++tableSeq}`, ref, headerRow: true,
     style: { theme: 'TableStyleMedium2', showRowStripes: true },
     columns: columns.map((name) => ({ name, filterButton: false })),
     rows: rows.length ? rows : [columns.map(() => '')],
