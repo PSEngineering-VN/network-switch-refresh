@@ -58,7 +58,7 @@ Then add a proxy host on the nginx LXC (for example `switch-refresh.arctiq.lab`
 - AOS-CX has no access-port voice VLAN: voice ports become native data VLAN plus tagged voice VLAN.
 - AOS-S has no routed ports. Routed source ports are flagged with a `; NOTE` line.
 - Arista MLAG, Dell VLT, Extreme VOSS fabric (SPB/ISIS) and Juniper VC/Mist extras are reported as unparsed, not carried over.
-- Meraki is a Dashboard switch-ports CSV (no CLI). Output is the same CSV plus a `#` notes section for SVIs/routed ports/globals. Column names past Switch/Port/Name/Type/VLAN/Voice VLAN/Allowed VLANs/RSTP/STP guard are best-guess: validate against a real export.
+- Meraki is a Dashboard switch-ports CSV (no CLI). Output is the same CSV plus a `#` notes section for SVIs/routed ports/globals. Column names are unvalidated against a real export; Switch/Port/Name/Type/VLAN/Voice VLAN/Allowed VLANs/RSTP/STP guard are the most reliable, the rest best-guess.
 - Mist JSON is input only; Juniper output is Junos `set` format. Mist LAG field names are best-guess.
 - Meraki CSV has no VLAN names and can't hold VLANs no port uses; unused VLANs from the source are dropped on a Meraki target.
 - Unverified target port layouts: HPE 5140, Extreme 5420F (Switch Engine) / 5420M / 5520-48T-8XE. Check the datasheet before quoting.
