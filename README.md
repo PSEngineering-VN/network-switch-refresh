@@ -1,13 +1,13 @@
 # Network Switch Refresh
 
 Lab web app for switch refresh engagements. Paste a customer's existing switch
-config (Cisco, Fortinet, or Aruba), and it:
+config (Cisco, Fortinet, Aruba, Arista, Juniper/Mist, Meraki, Dell OS10, HPE Comware, or Extreme EXOS/VOSS), and it:
 
 1. Detects vendor, OS, model, and stack size, and shows the evidence it used.
 2. Parses every port: mode, access/voice/native/allowed VLANs, LAG membership,
    speed/duplex, DHCP snooping trust, IGMP snooping, edge/BPDU guard, PoE, shutdown.
-3. Maps those ports onto a replacement switch you pick (any of the three
-   vendors), in an editable grid where you can reassign ports and change any setting.
+3. Maps those ports onto a replacement switch you pick (any of the
+   supported vendors), in an editable grid where you can reassign ports and change any setting.
 4. Generates a paste-ready config for the new switch, plus an as-built `.xlsx`
    in the `Switch-Tabs-Template` format (Summary, Before, After, Port Mapping tabs).
 
@@ -42,7 +42,7 @@ Then add a proxy host on the nginx LXC (for example `switch-refresh.arctiq.lab`
 | Path | Purpose |
 |---|---|
 | `src/model.js` | Vendor-neutral switch model that all parsers emit and all generators consume |
-| `src/vendors/<vendor>/` | Detect, parse, and generate for Cisco, Fortinet, and Aruba |
+| `src/vendors/<vendor>/` | Detect, parse, and generate per vendor; `models.js` (newer vendors) holds that vendor's target models |
 | `src/lib/catalog.js` | Replacement hardware models and their port names |
 | `src/lib/mapping.js` | Source → target port mapping |
 | `src/lib/xlsx.js` | As-built workbook export |
@@ -57,6 +57,15 @@ Then add a proxy host on the nginx LXC (for example `switch-refresh.arctiq.lab`
 - FortiSwitch has no voice-VLAN or per-port IGMP keyword. Voice is added as a tagged VLAN, with a comment.
 - AOS-CX has no access-port voice VLAN: voice ports become native data VLAN plus tagged voice VLAN.
 - AOS-S has no routed ports. Routed source ports are flagged with a `; NOTE` line.
+- Arista MLAG, Dell VLT, Extreme VOSS fabric (SPB/ISIS) and Juniper VC/Mist extras are reported as unparsed, not carried over.
+- Meraki is a Dashboard switch-ports CSV (no CLI). Output is the same CSV plus a `#` notes section for SVIs/routed ports/globals. Column names past Switch/Port/Name/Type/VLAN/Voice VLAN/Allowed VLANs/RSTP/STP guard are best-guess: validate against a real export.
+- Mist JSON is input only; Juniper output is Junos `set` format. Mist LAG field names are best-guess.
+- Meraki CSV has no VLAN names and can't hold VLANs no port uses; unused VLANs from the source are dropped on a Meraki target.
+- Unverified target port layouts: HPE 5140, Extreme 5420F (Switch Engine) / 5420M / 5520-48T-8XE. Check the datasheet before quoting.
+- Dell targets are data-center models only (S4148T-ON, S5248F-ON); no OS10 PoE access model yet.
+- Extreme EXOS/VOSS build the port list only from ports the config mentions, so unreferenced front-panel ports don't appear in the source grid.
+- Comware LAGs without `link-aggregation mode dynamic` are treated as static.
+- VLANs that ports use but the source never declares are created automatically on the target (unnamed).
 - Timezones only carry over when the target syntax can express them. Otherwise the output says to set them manually.
 - Generated configs are a starting point. Always review before applying.
 

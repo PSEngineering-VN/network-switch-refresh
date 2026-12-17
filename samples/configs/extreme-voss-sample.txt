@@ -1,0 +1,82 @@
+IDF3-5520:5#show sys-info
+
+General Info                 :
+	SysDescr                   : Extreme Networks 5520-48T
+
+IDF3-5520:5#show running-config
+!
+! Last change: TIME: Tue Dec 01 09:12:44 2026
+! VOSS REL_SW_VER: 8.9.0.0
+!
+no boot config flags block-snmp
+!
+username "redacted" password "redacted-hash" read-write
+snmp-server community "redacted-ro-string" read-only
+radius server host 192.0.2.40 secret redacted
+!
+snmp-server name "IDF3-5520-01"
+prompt "IDF3-5520-01"
+!
+vlan create 10 name "DATA" type port-mstprstp 0
+vlan create 20 name "VOICE" type port-mstprstp 0
+vlan create 999 name "UPLINK" type port-mstprstp 0
+vlan members add 10 1/1-1/24 portmember
+vlan members add 20 1/1-1/24 portmember
+vlan members add 999 1/49-1/50 portmember
+vlan members add 10 1/49-1/50 portmember
+!
+mlt 1 enable name "UPLINK-LAG"
+mlt 1 member 1/49-1/50
+!
+interface GigabitEthernet 1/1
+no encapsulation dot1q
+default-vlan-id 10
+name "USER-DESK-301"
+spanning-tree mstp edge-port true
+no shutdown
+exit
+!
+interface GigabitEthernet 1/2
+no encapsulation dot1q
+name "PRINTER-RM2"
+shutdown
+exit
+!
+interface GigabitEthernet 1/49
+encapsulation dot1q
+default-vlan-id 10
+lacp key 1
+lacp enable
+no shutdown
+exit
+!
+interface GigabitEthernet 1/50
+encapsulation dot1q
+default-vlan-id 10
+lacp key 1
+lacp enable
+no shutdown
+exit
+!
+interface vlan 10
+ip address 192.0.2.1 255.255.255.0
+name "DATA-SVI"
+exit
+!
+router isis
+manual-area 49.0001
+isis
+exit
+!
+spbm 1
+spbm 1 b-vid 4051-4052 primary 4051
+exit
+!
+ip route 0.0.0.0 0.0.0.0 192.0.2.254 weight 1
+ntp server 192.0.2.10
+syslog host 192.0.2.20
+ip domain-name "example.lab"
+ip name-server 192.0.2.30
+clock time-zone America/New_York
+!
+IDF3-5520:5#

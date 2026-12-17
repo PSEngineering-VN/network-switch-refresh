@@ -1,0 +1,8 @@
+Switch,Serial,Port,Name,Tags,Enabled,Link negotiation,PoE,Type,VLAN,Voice VLAN,Allowed VLANs,RSTP,STP guard,Link aggregation,Port schedule,Isolation,Trusted,UDLD,Access policy,Status
+idf1-sw1,Q2XX-XXXX-0001,1,desk-101,,Enabled,Auto negotiate,Enabled,access,10,,,Enabled,disabled,,,,,Alert only,Open,Connected
+idf1-sw1,Q2XX-XXXX-0001,2,desk-102,voice,Enabled,Auto negotiate,Enabled,access,10,20,,Enabled,BPDU guard,,,,,Alert only,Open,Connected
+idf1-sw1,Q2XX-XXXX-0001,3,,,Disabled,Auto negotiate,Disabled,access,1,,,Enabled,disabled,,,,,Alert only,Open,Disabled
+idf1-sw1,Q2XX-XXXX-0001,4,"ap-401, ceiling mount",wifi,Enabled,1 Gigabit full duplex,Enabled,trunk,1,,"10,20,30",Enabled,root guard,,,,,Alert only,Open,Connected
+idf1-sw1,Q2XX-XXXX-0001,5,printer-finance,,Enabled,100 Megabit full duplex,Enabled,access,30,,,Enabled,disabled,,,,,Alert only,Open,Connected
+idf1-sw1,Q2XX-XXXX-0001,49,uplink-to-core-1,,Enabled,Auto negotiate,Disabled,trunk,1,,all,Enabled,disabled,1,,,,Alert only,Open,Connected
+idf1-sw1,Q2XX-XXXX-0001,50,uplink-to-core-2,,Enabled,Auto negotiate,Disabled,trunk,1,,all,Enabled,disabled,1,,,,Alert only,Open,Connected

@@ -1,0 +1,144 @@
+dc-access-01# show ip interface brief
+
+Interface            IP-Address       OK? Method    Status                Protocol
+mgmt1/1/1             192.0.2.10/24    YES manual    up                    up
+
+dc-access-01# show running-configuration
+!
+! Version 10.5.4.8
+!
+hostname dc-access-01
+!
+username admin password $6$EXAMPLEONLYnotarealhash role sysadmin
+!
+snmp-server community EXAMPLEONLY ro
+!
+ntp server 192.0.2.240
+logging server 192.0.2.31
+ip name-server 192.0.2.53
+ip domain-name example.lab
+clock timezone America/New_York
+!
+spanning-tree mode rstp
+!
+interface vlan10
+ description SERVERS-SVI
+ ip address 192.0.2.254/24
+ no shutdown
+!
+interface vlan20
+ ip address 192.0.2.126/26
+ no shutdown
+!
+interface vlan4094
+ description vlt-peer-link-vlan
+ no shutdown
+!
+vlt-domain 1
+ backup destination 192.0.2.2
+ discovery-interface ethernet1/1/53
+ peer-routing
+!
+interface port-channel1
+ description vlt-icl
+ no switchport
+ vlt-port-channel 1
+ no shutdown
+!
+interface port-channel10
+ description core-uplink
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30
+ vlt-port-channel 10
+ no shutdown
+!
+interface port-channel20
+ description esx-01
+ switchport mode trunk
+ switchport access vlan 10
+ switchport trunk allowed vlan 10,20-30
+ no shutdown
+!
+interface ethernet1/1/1
+ description esx-01-nic0
+ channel-group 20 mode active
+ no shutdown
+!
+interface ethernet1/1/2
+ description esx-02-ilo
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree port type edge
+ spanning-tree bpduguard enable
+ no shutdown
+!
+interface ethernet1/1/3
+ description legacy-appliance
+ switchport mode access
+ switchport access vlan 50
+ speed 100000
+ no shutdown
+!
+interface ethernet1/1/4
+ description firewall-inside
+ switchport mode trunk
+ spanning-tree port type edge
+ no shutdown
+!
+interface ethernet1/1/5
+ description wan-handoff
+ no switchport
+ ip address 192.0.2.2/30
+ no shutdown
+!
+interface ethernet1/1/6
+ description spare-disabled
+ shutdown
+!
+interface ethernet1/1/7
+ no shutdown
+!
+interface ethernet1/1/8
+ description storage-a
+ switchport mode access
+ switchport access vlan 40
+ mtu 9216
+ no shutdown
+!
+interface ethernet1/1/47
+ description backup-target
+ switchport mode access
+ switchport access vlan 30
+ no shutdown
+!
+interface ethernet1/1/48
+ no shutdown
+!
+interface ethernet1/1/49
+ description core-uplink-1
+ channel-group 10 mode active
+ no shutdown
+!
+interface ethernet1/1/49:1
+ description breakout-lane-unused
+ shutdown
+!
+interface ethernet1/1/50
+ description core-uplink-2
+ channel-group 10 mode active
+ no shutdown
+!
+interface ethernet1/1/53
+ description vlt-icl-link
+ channel-group 1 mode active
+ flowcontrol receive on
+ no shutdown
+!
+interface mgmt1/1/1
+ ip address 192.0.2.10/24
+ no shutdown
+!
+ip route 0.0.0.0/0 192.0.2.1
+!
+end
+dc-access-01#

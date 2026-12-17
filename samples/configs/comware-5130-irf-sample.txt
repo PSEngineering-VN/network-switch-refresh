@@ -1,0 +1,163 @@
+<SW1>display curr
+#
+ version 7.1.070, Release 6628P04
+#
+ sysname SW1-OLD
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+#
+return
+<SW1>display current-configuration
+#
+ version 7.1.070, Release 6628P04
+#
+sysname SW1
+#
+irf member 1 priority 1
+irf member 1 domain 0
+irf member 2 priority 2
+irf member 2 domain 0
+#
+irf-port 1/1 interface Ten-GigabitEthernet1/0/51
+irf-port 2/2 interface Ten-GigabitEthernet2/0/51
+irf-port-configuration active
+#
+clock timezone Eastern add -05:00:00
+#
+vlan 1
+#
+vlan 10
+ name Data
+#
+vlan 20
+ name Voice
+#
+vlan 30
+ name Guest
+#
+vlan 40
+ name Servers
+#
+vlan 100 to 102
+#
+stp mode rstp
+stp bpdu-protection
+#
+dhcp snooping enable
+#
+igmp-snooping
+#
+interface M-GigabitEthernet0/0/0
+ ip address 192.0.2.254 255.255.255.0
+#
+interface Vlan-interface10
+ description Data-VLAN-SVI
+ ip address 192.0.2.1 255.255.255.0
+#
+interface Vlan-interface20
+ ip address 192.0.2.17 255.255.255.240
+#
+interface Bridge-Aggregation1
+ description uplink-to-core
+ link-aggregation mode dynamic
+ port link-type trunk
+ port trunk permit vlan 10 to 20 30 40
+#
+interface GigabitEthernet1/0/1
+ description Desk-101
+ port link-type access
+ port access vlan 10
+ voice-vlan 20 enable
+ lldp-based voice
+ stp edged-port enable
+ poe enable
+ undo shutdown
+#
+interface GigabitEthernet1/0/2
+ description Printer-101
+ port link-type access
+ port access vlan 10
+ dhcp snooping trust
+ stp edged-port enable
+ poe enable
+ undo shutdown
+#
+interface GigabitEthernet1/0/3
+ port link-type hybrid
+ port hybrid vlan 10 untagged
+ port hybrid vlan 20 tagged
+ port hybrid pvid vlan 10
+ undo shutdown
+#
+interface GigabitEthernet1/0/4
+ description server-nic1
+ port link-aggregation group 1
+ undo shutdown
+#
+interface GigabitEthernet1/0/5
+ shutdown
+#
+interface GigabitEthernet1/0/6
+ description AP-101
+ port link-type trunk
+ port trunk pvid vlan 10
+ port trunk permit vlan 10 20
+ speed 1000
+ duplex full
+ stp edged-port enable
+ poe enable
+ undo shutdown
+#
+interface GigabitEthernet2/0/1
+ description Desk-201
+ port link-type access
+ port access vlan 30
+ stp edged-port enable
+ poe enable
+ undo shutdown
+#
+interface Ten-GigabitEthernet1/0/49
+ port link-type trunk
+ port trunk permit vlan all
+ port link-aggregation group 1
+ undo shutdown
+#
+interface Ten-GigabitEthernet2/0/49
+ port link-type trunk
+ port trunk permit vlan all
+ port link-aggregation group 1
+ undo shutdown
+#
+interface Ten-GigabitEthernet1/0/50
+ undo shutdown
+#
+local-user admin class manage
+ password hash $h$6$abcDEFghIJklMNop$0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+ service-type ssh terminal
+ authorization-attribute user-role network-admin
+#
+snmp-agent community read cipher $c$3$abcDefGhIjKlMnOpQrStUvWxYz0123==
+#
+snmp-agent usm-user v3 svcmon authentication-mode sha cipher $c$3$aBcDeFgHiJkLmNoP
+#
+radius scheme corp-radius
+ primary authentication 192.0.2.50
+ key authentication cipher $c$3$QwErTyUiOpAsDfGhJkLzXcVbNm123456
+#
+hwtacacs scheme corp-tacacs
+ key authentication cipher $c$3$ZxCvBnMaSdFgHjKlQwErTyUi987654
+#
+super password level 3 cipher $c$3$9876543210abcdefABCDEF0123456789
+#
+ntp-service unicast-server 192.0.2.123
+#
+info-center loghost 192.0.2.200
+#
+dns server 192.0.2.53
+dns domain example.lab
+#
+ip route-static 0.0.0.0 0 192.0.2.254
+#
+return

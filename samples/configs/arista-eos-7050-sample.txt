@@ -1,0 +1,163 @@
+interface Ethernet47
+   description (partial earlier capture - should be ignored)
+   switchport access vlan 999
+!
+end
+dc-leaf-01#show ip route
+
+VRF name: default
+Gateway of last resort:
+ S      0.0.0.0/0 [1/0] via 10.20.0.1, Vlan10
+
+dc-leaf-01#show running-config
+! Command: show running-config
+! device: dc-leaf-01 (DCS-7050TX-64, EOS-4.28.3M)
+!
+! boot system flash:/EOS-4.28.3M.swi
+!
+transceiver qsfp default-mode 4x10G
+!
+logging host 10.20.0.31
+!
+hostname dc-leaf-01
+!
+dns domain example.lab
+ip name-server 10.20.0.53
+!
+ntp server 10.20.0.240
+!
+snmp-server engineID local 0000000000000000
+snmp-server user EXAMPLE Group1 v3 localized 0000 auth sha EXAMPLEONLY priv aes EXAMPLEONLY
+!
+spanning-tree mode rapid-pvst
+no spanning-tree vlan 4094
+!
+no aaa root
+!
+username admin role network-admin secret sha512 $6$EXAMPLEONLYnotarealhash
+!
+clock timezone America/New_York
+!
+vlan 10
+   name SERVERS
+!
+vlan 20,30
+!
+vlan 40
+   name STORAGE
+!
+vlan 50
+   name DMZ
+!
+vlan 4094
+   name MLAG
+   trunk group mlagpeer
+!
+interface Port-Channel1
+   description mlag-peer
+   switchport mode trunk
+   switchport trunk group mlagpeer
+!
+interface Port-Channel10
+   description core-uplink
+   switchport trunk allowed vlan 10,20,30,40,50
+   switchport mode trunk
+   mlag 10
+!
+interface Port-Channel20
+   description esx-01
+   switchport trunk native vlan 10
+   switchport trunk allowed vlan 10,20-30
+   switchport mode trunk
+   mlag 20
+   spanning-tree portfast
+!
+interface Ethernet1
+   description esx-01-nic0
+   channel-group 20 mode active
+!
+interface Ethernet2
+   description esx-02-ilo
+   switchport access vlan 10
+   spanning-tree portfast
+   spanning-tree bpduguard enable
+!
+interface Ethernet3
+   description legacy-appliance
+   speed forced 100full
+   switchport access vlan 50
+   spanning-tree portfast
+!
+interface Ethernet4
+   description firewall-inside
+   switchport mode trunk
+   spanning-tree portfast
+!
+interface Ethernet5
+   description wan-handoff
+   no switchport
+   ip address 192.0.2.2/30
+!
+interface Ethernet6
+   description spare-disabled
+   shutdown
+!
+interface Ethernet7
+!
+interface Ethernet8
+   description storage-a
+   switchport access vlan 40
+!
+interface Ethernet47
+   description backup-target
+   switchport access vlan 30
+!
+interface Ethernet48
+!
+interface Ethernet49/1
+   description core-uplink-1
+   channel-group 10 mode active
+!
+interface Ethernet49/2
+   switchport access vlan 40
+!
+interface Ethernet49/3
+!
+interface Ethernet49/4
+!
+interface Ethernet50/1
+   description core-uplink-2
+   channel-group 10 mode active
+!
+interface Ethernet51/1
+   description mlag-peer-1
+   speed forced 40gfull
+   channel-group 1 mode active
+!
+interface Ethernet52/1
+   description mlag-peer-2
+   speed forced 40gfull
+   channel-group 1 mode active
+!
+interface Management1
+   ip address 10.99.0.11/24
+!
+interface Vlan10
+   ip address 10.20.0.250/24
+!
+interface Vlan4094
+   no autostate
+   ip address 10.255.255.1/30
+!
+ip route 0.0.0.0/0 10.20.0.1
+!
+no ip routing
+!
+mlag configuration
+   domain-id example-mlag
+   local-interface Vlan4094
+   peer-address 10.255.255.2
+   peer-link Port-Channel1
+!
+end
+dc-leaf-01#

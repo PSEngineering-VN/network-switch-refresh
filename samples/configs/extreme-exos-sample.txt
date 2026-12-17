@@ -1,0 +1,48 @@
+Switch.3 # show vlan
+
+VLAN Name            VID  Protocol Addr       Flags
+------------------------- ---- -------- ----------- -------------------
+Default               1   ------ untagged ports--------
+
+Switch.3 # show configuration
+# Module devmgr configuration.
+#
+#
+configure snmp sysName "IDF2-X440-01"
+create vlan "DATA"
+configure vlan DATA tag 10
+create vlan "VOICE"
+configure vlan VOICE tag 20
+create vlan "UPLINK"
+configure vlan UPLINK tag 999
+configure vlan Default delete ports 1-24,49,50
+configure vlan DATA add ports 1-24 untagged
+configure vlan VOICE add ports 1-24 tagged
+configure vlan UPLINK add ports 49,50 tagged
+configure vlan DATA add ports 49,50 tagged
+configure vlan DATA ipaddress 192.0.2.1 255.255.255.0
+configure ports 5 display-string "USER-DESK-205"
+configure ports 6 description-string "PRINTER-RM1"
+disable ports 6
+configure ports 3 auto off speed 100 duplex full
+enable sharing 49 grouping 49-50 algorithm address-based L3 lacp
+configure lldp ports 1-24 advertise vendor-specific med policy application voice vlan "VOICE" dscp 46
+enable inline-power ports 1-24
+disable inline-power ports 7
+disable ports 48
+configure stpd s0 ports edge-safeguard enable 1-48
+configure stpd s0 ports link-type edge 1-48
+configure stpd s0 ports bpdu-restrict enable 1-48
+configure stpd s0 mode dot1w
+enable ip-security dhcp-snooping vlan "DATA" ports all violation-action drop-packet
+configure trusted-ports 49,50 trust-for dhcp-server
+configure iproute add default 192.0.2.254
+configure ntp server add 192.0.2.10
+configure syslog add 192.0.2.20 vr VR-Default local0
+configure dns-client add name-server 192.0.2.30
+configure dns-client add domain-suffix example.lab
+configure timezone name "US/Eastern" GMT-05:00 autodst
+configure snmp add community readonly "redacted-ro-string"
+configure account admin encrypted "$5$redactedredactedredacted"
+#
+Switch.3 #

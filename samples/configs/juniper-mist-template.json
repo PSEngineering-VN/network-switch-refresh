@@ -1,0 +1,57 @@
+{
+  "name": "sw-branch-14-template",
+  "networks": {
+    "DATA": { "vlan_id": 10 },
+    "VOICE": { "vlan_id": 20 },
+    "SERVERS": { "vlan_id": 30 }
+  },
+  "port_usages": {
+    "corp_access": {
+      "mode": "access",
+      "port_network": "DATA",
+      "voip_network": "VOICE",
+      "stp_edge": true,
+      "poe_disabled": false,
+      "speed": "1000",
+      "description": ""
+    },
+    "disabled": {
+      "mode": "access",
+      "port_network": "DATA",
+      "poe_disabled": true,
+      "description": "unused"
+    },
+    "uplink-trunk": {
+      "mode": "trunk",
+      "all_networks": true,
+      "stp_edge": false,
+      "speed": "10000",
+      "description": "uplink"
+    },
+    "server-trunk": {
+      "mode": "trunk",
+      "networks": ["DATA", "SERVERS"],
+      "all_networks": false,
+      "speed": "1000",
+      "description": "server-trunk"
+    }
+  },
+  "port_config": {
+    "ge-0/0/0": { "usage": "disabled", "disabled": true },
+    "ge-0/0/1-23": { "usage": "corp_access" },
+    "ge-0/0/24": { "usage": "server-trunk", "description": "esx-host-04" },
+    "xe-0/1/0": { "usage": "uplink-trunk", "description": "uplink-to-core-1" },
+    "xe-0/1/1": { "usage": "uplink-trunk", "aggregated": "ae0" },
+    "xe-0/1/2": { "usage": "uplink-trunk", "aggregated": "ae0" },
+    "ae0": { "usage": "uplink-trunk", "description": "uplink-lag", "ae_idx": 0, "lacp": "active" }
+  },
+  "dhcp_snooping": {
+    "enabled": true,
+    "networks": ["DATA", "SERVERS"]
+  },
+  "ntp_servers": ["192.0.2.10"],
+  "dns_servers": ["192.0.2.12"],
+  "additional_config_cmds": [
+    "set system syslog host 192.0.2.31 any notice"
+  ]
+}

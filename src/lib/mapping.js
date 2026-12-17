@@ -1,5 +1,5 @@
 'use strict';
-const { emptyInterface } = require('../model');
+const { emptyInterface, withReferencedVlans } = require('../model');
 const { getModel, expandPorts } = require('./catalog');
 
 const byPosition = (a, b) =>
@@ -45,7 +45,13 @@ function mapConfig(source, targetModelId, members = 1) {
   const assign = new Map();
   const unmapped = [];
   for (const uplink of [false, true]) {
-    const srcGroup = srcPhys.filter((p) => !!p.uplink === uplink);
+    let srcGroup = srcPhys.filter((p) => !!p.uplink === uplink);
+    // Uplink slots are scarce: configured uplinks claim them before blank ones
+    // (e.g. unused QSFP breakout lanes), keeping source order within each set.
+    if (uplink) {
+      const used = (p) => !!(p.description || p.lag || p.mode === 'trunk' || p.mode === 'routed' || (p.accessVlan ?? 1) !== 1);
+      srcGroup = [...srcGroup.filter(used), ...srcGroup.filter((p) => !used(p))];
+    }
     const tgtGroup = slots.filter((s) => s.uplink === uplink);
     srcGroup.forEach((p, i) => {
       if (i < tgtGroup.length) assign.set(tgtGroup[i].name, p);
@@ -91,6 +97,7 @@ function mapConfig(source, targetModelId, members = 1) {
     interfaces: [...physical, ...logical], unparsed: [],
   });
 
+  withReferencedVlans(target);
   return { target, warnings, unmappedSource: unmapped.map((p) => p.name) };
 }
 

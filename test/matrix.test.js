@@ -10,7 +10,12 @@ const { mapConfig } = require('../src/lib/mapping');
 
 const dir = path.join(__dirname, '..', 'samples', 'configs');
 const samples = fs.readdirSync(dir).filter((f) => !f.startsWith('.'));
-const expectVendor = (f) => (f.startsWith('cisco') ? 'cisco' : f.startsWith('forti') ? 'fortinet' : 'aruba');
+const PREFIX = { cisco: 'cisco', forti: 'fortinet', aruba: 'aruba', arista: 'arista', juniper: 'juniper', meraki: 'meraki', dell: 'dell', comware: 'comware', extreme: 'extreme' };
+const expectVendor = (f) => {
+  const k = Object.keys(PREFIX).find((p) => f.startsWith(p));
+  if (!k) throw new Error(`No vendor prefix for sample ${f}`);
+  return PREFIX[k];
+};
 const configured = (c) => c.interfaces.filter((i) => i.kind === 'physical' && (i.description || i.mode === 'trunk'));
 
 for (const file of samples) {
@@ -35,10 +40,12 @@ for (const file of samples) {
         const q = byName.get(p.name);
         assert.ok(q, `${p.name} present in generated config`);
         assert.strictEqual(q.description, p.description, `${p.name} description`);
-        if (p.mode === 'access' && model.os !== 'aos-s') assert.strictEqual(q.accessVlan ?? 1, p.accessVlan ?? 1, `${p.name} access vlan`);
+        // LAG members take VLANs from their LAG on most targets, so only standalone ports are compared.
+        if (p.mode === 'access' && !p.lag && model.os !== 'aos-s') assert.strictEqual(q.accessVlan ?? q.nativeVlan ?? 1, p.accessVlan ?? 1, `${p.name} untagged vlan`);
       }
       const vlanIds = back.vlans.map((v) => v.id);
-      for (const v of source.vlans) if (v.id !== 1) assert.ok(vlanIds.includes(v.id), `vlan ${v.id} carried over`);
+      // A Meraki ports CSV only holds VLANs that some port uses; unused VLAN definitions can't survive it.
+      if (model.vendor !== 'meraki') for (const v of source.vlans) if (v.id !== 1) assert.ok(vlanIds.includes(v.id), `vlan ${v.id} carried over`);
     });
   }
 }

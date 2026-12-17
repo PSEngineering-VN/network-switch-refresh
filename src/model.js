@@ -33,8 +33,8 @@
  * @property {string[]} extra          Port lines understood but with no canonical field (kept for review).
  *
  * @typedef {Object} SwitchConfig
- * @property {'cisco'|'fortinet'|'aruba'} vendor
- * @property {string} os         e.g. "ios", "ios-xe", "nx-os", "fortiswitch-os", "fortigate-fortilink", "aos-s", "aos-cx".
+ * @property {'cisco'|'fortinet'|'aruba'|'arista'} vendor
+ * @property {string} os         e.g. "ios", "ios-xe", "nx-os", "fortiswitch-os", "fortigate-fortilink", "aos-s", "aos-cx", "eos".
  * @property {string|null} hostname
  * @property {string|null} model     Hardware model if derivable from config, e.g. "C9300-48P", "FS-148F", "JL256A / 2930F-48G".
  * @property {string|null} version
@@ -112,4 +112,20 @@ function maskToPrefix(mask) {
   return mask.split('.').reduce((n, o) => n + ((+o).toString(2).match(/1/g) || []).length, 0);
 }
 
-module.exports = { emptyInterface, emptyConfig, parseVlanList, formatVlanList, maskToPrefix };
+// Add every VLAN a port or SVI references to config.vlans (unnamed). Sources like IOS create
+// VLANs implicitly on "switchport access vlan 50"; targets like Junos/EXOS/OS10 need them declared.
+function withReferencedVlans(config) {
+  const have = new Set((config.vlans || []).map((v) => v.id));
+  const add = (id) => { if (Number.isInteger(id) && id >= 1 && id <= 4094 && !have.has(id)) { have.add(id); config.vlans.push({ id, name: null }); } };
+  config.vlans = config.vlans || [];
+  for (const i of config.interfaces || []) {
+    if (i.kind === 'svi') { add(Number(i.accessVlan ?? i.name)); continue; }
+    if (i.mode === 'routed') continue;
+    add(i.accessVlan); add(i.nativeVlan); add(i.voiceVlan);
+    if (Array.isArray(i.allowedVlans)) i.allowedVlans.forEach(add);
+  }
+  config.vlans.sort((a, b) => a.id - b.id);
+  return config;
+}
+
+module.exports = { emptyInterface, emptyConfig, parseVlanList, formatVlanList, maskToPrefix, withReferencedVlans };

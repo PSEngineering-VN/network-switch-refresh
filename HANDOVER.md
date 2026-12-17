@@ -40,6 +40,14 @@ A lab web app for switch-refresh engagements. You paste a customer's switch conf
 - `gh` has two accounts (`PSEngineering-VN` active, `joeyrivas`). Check `gh auth status` before pushing.
 - A local demo server may still be running on port 3077 (started with `PORT=3077 node server.js`). Kill it with `lsof -iTCP:3077 -sTCP:LISTEN -t | xargs kill`.
 
+## Update 2026-12-17 — six more vendors
+
+- Deployed to the ps-tools LXC on **8084** (8082/8083 are buildsheet/syslog-hub), proxied as `switch-refresh.arctiq.lab`, live card on the landing page.
+- A tester's Arista config was detected as Cisco with 20 of 42 ports. Added vendors: **Arista EOS, Juniper (Junos brace/set + Mist JSON in), Meraki (Dashboard switch-ports CSV both ways), Dell OS10, HPE Comware, Extreme EXOS + VOSS**. Each newer vendor keeps its target models in `src/vendors/<id>/models.js`, spread into `src/lib/catalog.js`.
+- Cross-vendor fixes: configured uplinks claim uplink slots before blank breakout lanes (`mapping.js`); AOS-CX parser keyed interfaces by kind (lag 10 vs vlan 10 collided); `withReferencedVlans` (`model.js`, used by `mapConfig` and `/api/generate`) declares VLANs ports use but the source never defined; Comware LACP, Dell VLAN creation, EXOS LAG master fixes.
+- `test/matrix.test.js` maps sample filename prefix → vendor; a new sample needs a known prefix. 846 tests.
+- **Validate with real data before relying on it** (details in README "Known limitations"): Meraki CSV column names; Mist LAG fields; HPE 5140 and Extreme 5420F/5420M/5520 port layouts; no Dell OS10 PoE access model.
+
 ## Known gaps (also in README)
 
 - Port lines in `extra` are not re-emitted.

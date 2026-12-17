@@ -1,6 +1,6 @@
 'use strict';
 
-const VENDOR_IDS = ['cisco', 'fortinet', 'aruba'];
+const VENDOR_IDS = ['cisco', 'fortinet', 'aruba', 'arista', 'juniper', 'meraki', 'dell', 'comware', 'extreme'];
 
 function load(id) {
   return require(`./${id}`);

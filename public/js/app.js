@@ -6,7 +6,7 @@ const state = {
   targetModel: null, members: 1, target: null, warnings: [], generated: null,
   selected: new Set(),
 };
-const VENDOR_LABEL = { cisco: 'Cisco', fortinet: 'Fortinet', aruba: 'Aruba' };
+const VENDOR_LABEL = { cisco: 'Cisco', fortinet: 'Fortinet', aruba: 'Aruba', arista: 'Arista', juniper: 'Juniper', meraki: 'Meraki', dell: 'Dell', comware: 'HPE Comware', extreme: 'Extreme' };
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

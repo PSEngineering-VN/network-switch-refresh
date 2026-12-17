@@ -1,0 +1,47 @@
+## Last changed: 2026-11-10 14:02:55 UTC
+set version 22.2R3.15
+set system host-name sw-idf-02
+set system domain-name example.lab
+set system time-zone America/Chicago
+set system name-server 192.0.2.12
+set system ntp server 192.0.2.10
+set system syslog host 192.0.2.31 any notice
+set system login user svcacct uid 2002 class super-user
+set system login user svcacct authentication encrypted-password "$6$redacted$shouldbeskipped"
+set system root-authentication encrypted-password "$6$redacted$shouldalsobeskipped"
+set snmp community "s3cr3t-ro" authorization read-only
+set chassis aggregated-devices ethernet device-count 2
+set interfaces interface-range ACCESS member-range ge-0/0/1 to ge-0/0/24
+set interfaces interface-range ACCESS unit 0 family ethernet-switching interface-mode access
+set interfaces interface-range ACCESS unit 0 family ethernet-switching vlan members 10
+set interfaces ge-0/0/0 description "unused-spare"
+set interfaces ge-0/0/0 disable
+set interfaces ge-0/0/30 description "ap-hallway-4"
+set interfaces ge-0/0/30 poe
+set interfaces ge-0/0/31 description "desk-phone-310"
+set interfaces ge-0/0/31 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/31 unit 0 family ethernet-switching vlan members 10
+set interfaces xe-0/1/0 description "uplink-to-core-1"
+set interfaces xe-0/1/0 unit 0 family ethernet-switching interface-mode trunk
+set interfaces xe-0/1/0 unit 0 family ethernet-switching native-vlan-id 1
+set interfaces xe-0/1/0 unit 0 family ethernet-switching vlan members all
+set interfaces xe-0/1/1 ether-options 802.3ad ae0
+set interfaces xe-0/1/2 ether-options 802.3ad ae0
+set interfaces ae0 description "uplink-to-core-lag"
+set interfaces ae0 aggregated-ether-options lacp passive
+set interfaces ae0 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ae0 unit 0 family ethernet-switching native-vlan-id 1
+set interfaces ae0 unit 0 family ethernet-switching vlan members [ 10 20 ]
+set interfaces irb unit 10 description "data-vlan-gateway"
+set interfaces irb unit 10 family inet address 10.30.10.1/24
+set interfaces vme unit 0 family inet address 192.0.2.6/24
+set poe interface ge-0/0/31 disable
+set ethernet-switching-options voip interface ge-0/0/31.0 vlan VOICE
+set ethernet-switching-options secure-access-port interface ge-0/0/31.0 dhcp-trusted
+set vlans DATA vlan-id 10
+set vlans DATA l3-interface irb.10
+set vlans VOICE vlan-id 20
+set protocols mstp interface ge-0/0/31.0 edge
+set protocols mstp bpdu-block-on-edge
+set protocols igmp-snooping vlan all
+set routing-options static route 0.0.0.0/0 next-hop 10.30.10.254

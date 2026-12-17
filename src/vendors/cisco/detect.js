@@ -25,6 +25,8 @@ function detect(text) {
 
   if (/^config (system|switch|vlan)/m.test(text) || /^\s+set \S+/m.test(text)) { score *= 0.2; evidence.push('penalty: FortiOS "config/set" syntax present'); }
   if (/^\s+vlan (access|trunk) /m.test(text) || /^hostname "/m.test(text)) { score *= 0.3; evidence.push('penalty: Aruba syntax present'); }
+  if (/^! device: .*\bEOS-/m.test(text) || /^interface (Ethernet|Port-Channel|Vlan)\S*\n {3}\S/m.test(text)) { score *= 0.3; evidence.push('penalty: Arista EOS syntax present'); }
+  if (/^sysname \S+/m.test(text) || /^\s*port link-type (access|trunk|hybrid)/m.test(text)) { score *= 0.3; evidence.push('penalty: HPE Comware syntax present'); }
 
   let os = 'ios';
   if (nx >= 0.3) os = 'nx-os';

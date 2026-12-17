@@ -92,6 +92,27 @@ const MODELS = [
       ...block(m, 0, range(49, 52), (m, p) => (members > 1 ? `${m}/${p}` : `${p}`), '10000', true, false),
     ],
   },
+  // ---- Arista (EOS; no stacking - MLAG pairs are separate configs) ----
+  {
+    id: 'arista-720xp-48y6', vendor: 'arista', os: 'eos', label: 'Arista 720XP-48Y6 (48x1G PoE, 6x25G SFP)', maxMembers: 1,
+    ports: (m) => [
+      ...block(m, 0, range(1, 48), (m, p) => `Ethernet${p}`, '1000', false, true),
+      ...block(m, 0, range(49, 54), (m, p) => `Ethernet${p}`, '25000', true, false),
+    ],
+  },
+  {
+    id: 'arista-7050tx3-48c8', vendor: 'arista', os: 'eos', label: 'Arista 7050TX3-48C8 (48x10GBASE-T, 8x100G QSFP)', maxMembers: 1,
+    ports: (m) => [
+      ...block(m, 0, range(1, 48), (m, p) => `Ethernet${p}`, '10000', false, false),
+      ...block(m, 0, range(49, 56), (m, p) => `Ethernet${p}/1`, '100000', true, false),
+    ],
+  },
+  // Vendors added later keep their models next to their parser.
+  ...require('../vendors/juniper/models').MODELS,
+  ...require('../vendors/meraki/models').MERAKI_MODELS,
+  ...require('../vendors/dell/models').MODELS,
+  ...require('../vendors/comware/models').MODELS,
+  ...require('../vendors/extreme/models').EXTREME_MODELS,
 ];
 
 function publicCatalog() {

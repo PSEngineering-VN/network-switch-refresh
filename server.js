@@ -6,6 +6,7 @@ const { publicCatalog, getModel } = require('./src/lib/catalog');
 const { mapConfig } = require('./src/lib/mapping');
 const { buildWorkbook } = require('./src/lib/xlsx');
 const vendors = require('./src/vendors');
+const { withReferencedVlans } = require('./src/model');
 
 const SAMPLES_DIR = path.join(__dirname, 'samples', 'configs');
 const app = express();
@@ -59,8 +60,9 @@ app.post('/api/map', (req, res) => {
 app.post('/api/generate', (req, res) => {
   const { target, targetModel, members } = req.body;
   const model = getModel(targetModel);
+  withReferencedVlans(target); // the grid may have introduced VLANs the source never declared
   const text = vendors.getVendor(model.vendor).generate(target, { model, members: Number(members) || 1 });
-  res.json({ text, filename: `${safeName(target.hostname)}_${model.id}.txt` });
+  res.json({ text, filename: `${safeName(target.hostname)}_${model.id}.${model.vendor === 'meraki' ? 'csv' : 'txt'}` });
 });
 
 app.post('/api/export/xlsx', (req, res, next) => {

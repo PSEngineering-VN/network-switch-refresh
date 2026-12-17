@@ -1,0 +1,185 @@
+## Last changed: 2026-11-02 09:14:03 UTC
+version 21.4R3-S5.6;
+system {
+    host-name sw-access-01;
+    domain-name example.lab;
+    time-zone America/New_York;
+    name-server {
+        192.0.2.11;
+    }
+    ntp {
+        server 192.0.2.10;
+    }
+    syslog {
+        host 192.0.2.30 {
+            any notice;
+        }
+    }
+    login {
+        user svcacct {
+            uid 2001;
+            class super-user;
+            authentication {
+                encrypted-password "$6$redacted$shouldneverappearinunparsed";
+            }
+        }
+    }
+    root-authentication {
+        encrypted-password "$6$redacted$anotherhash";
+    }
+}
+chassis {
+    aggregated-devices {
+        ethernet {
+            device-count 4;
+        }
+    }
+}
+snmp {
+    community "s3cr3t-ro" {
+        authorization read-only;
+    }
+}
+virtual-chassis {
+    member 0 {
+        role routing-engine;
+    }
+    member 1 {
+        role routing-engine;
+    }
+}
+interfaces {
+    interface-range ACCESS {
+        member ge-0/0/[1-20];
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members DATA;
+                }
+            }
+        }
+    }
+    ge-0/0/0 {
+        description "unused-spare";
+        disable;
+    }
+    ge-0/0/5 {
+        description "desk-phone-201";
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members DATA;
+                }
+            }
+        }
+    }
+    ge-0/0/21 {
+        description "ap-ceiling-12";
+        ether-options {
+            802.3ad ae0;
+        }
+    }
+    ge-0/1/0 {
+        description "ap-ceiling-13";
+        ether-options {
+            802.3ad ae0;
+        }
+    }
+    ge-1/0/0 {
+        description "server-nic0";
+        unit 0 {
+            family ethernet-switching {
+                interface-mode trunk;
+                native-vlan-id 10;
+                vlan {
+                    members [ DATA VOICE SERVERS ];
+                }
+            }
+        }
+    }
+    ae0 {
+        description "ap-ceiling-12-lag";
+        aggregated-ether-options {
+            lacp {
+                active;
+            }
+        }
+        unit 0 {
+            family ethernet-switching {
+                interface-mode trunk;
+                vlan {
+                    members all;
+                }
+            }
+        }
+    }
+    irb {
+        unit 10 {
+            description "data-vlan-gateway";
+            family inet {
+                address 10.20.10.1/24;
+            }
+        }
+        unit 20 {
+            family inet {
+                address 10.20.20.1/24;
+            }
+        }
+    }
+    me0 {
+        unit 0 {
+            family inet {
+                address 192.0.2.5/24;
+            }
+        }
+    }
+}
+poe {
+    interface ge-0/0/19 {
+        disable;
+    }
+}
+ethernet-switching-options {
+    voip {
+        interface ge-0/0/5.0 {
+            vlan VOICE;
+        }
+    }
+    secure-access-port {
+        interface ge-0/0/5.0 {
+            dhcp-trusted;
+        }
+    }
+}
+vlans {
+    DATA {
+        vlan-id 10;
+        l3-interface irb.10;
+    }
+    VOICE {
+        vlan-id 20;
+        l3-interface irb.20;
+    }
+    SERVERS {
+        vlan-id 30;
+    }
+}
+protocols {
+    rstp {
+        interface all {
+            edge;
+        }
+        bpdu-block-on-edge;
+    }
+    igmp-snooping {
+        vlan DATA;
+        vlan VOICE;
+    }
+}
+routing-options {
+    static {
+        route 0.0.0.0/0 next-hop 10.20.10.254;
+    }
+}

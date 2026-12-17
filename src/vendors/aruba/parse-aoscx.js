@@ -49,8 +49,10 @@ function parse(text) {
   const ifaces = new Map();
   const physRaw = []; // [intf, state]
   const get = (name, kind) => {
-    if (!ifaces.has(name)) ifaces.set(name, emptyInterface(name, kind));
-    return ifaces.get(name);
+    // Keyed by kind too: "lag 10" and "vlan 10" are different interfaces.
+    const key = `${kind}:${name}`;
+    if (!ifaces.has(key)) ifaces.set(key, emptyInterface(name, kind));
+    return ifaces.get(key);
   };
 
   for (const { head, body } of blocks(text)) {
@@ -184,7 +186,7 @@ function parse(text) {
   for (const intf of ifaces.values()) {
     if (intf.kind === 'lag') { intf.lagMode = intf.lagMode || 'static'; continue; }
     if (intf.kind !== 'physical' || !intf.lag) continue;
-    const lag = ifaces.get(intf.lag);
+    const lag = ifaces.get(`lag:${intf.lag}`);
     if (!lag) continue;
     intf.lagMode = lag.lagMode;
     for (const k of ['mode', 'accessVlan', 'nativeVlan', 'voiceVlan', 'allowedVlans', 'dhcpSnoopingTrust']) {

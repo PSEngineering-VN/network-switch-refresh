@@ -5,7 +5,7 @@ const { formatVlanList } = require('../model');
 // Columns match sample-as-built/Switch-Tabs-Template_v4.1.xlsx so the output
 // drops straight into the existing as-built process.
 const PORT_COLS = ['Interface', 'Description', 'Mode', 'VLANs', 'Bridge-Agg', 'Speed', 'Duplex'];
-const VENDOR_LABEL = { cisco: 'Cisco', fortinet: 'Fortinet', aruba: 'Aruba' };
+const VENDOR_LABEL = { cisco: 'Cisco', fortinet: 'Fortinet', aruba: 'Aruba', arista: 'Arista', juniper: 'Juniper', meraki: 'Meraki', dell: 'Dell', comware: 'HPE Comware', extreme: 'Extreme' };
 let tableSeq = 0;
 
 function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : ''; }
