@@ -150,6 +150,7 @@ function renderSources() {
             <select class="src-vendor" data-id="${s.id}"><option value="">Auto-detect</option>${vendorOptions()}</select>
           </label>
         </div>
+        <button type="button" class="btn btn-secondary src-split" data-id="${s.id}" title="If this paste actually contains more than one switch's config, split it into separate source cards.">Detect multiple switches in this paste</button>
         <button type="button" class="btn btn-primary src-analyze" data-id="${s.id}">Analyze this switch</button>
       </div>
       <div class="notice error src-error" data-id="${s.id}" hidden></div>
@@ -162,6 +163,29 @@ $('addSourceBtn').addEventListener('click', addSource);
 $('sourcesList').addEventListener('click', async (e) => {
   const rm = e.target.closest('[data-remove]');
   if (rm) return removeSource(+rm.dataset.remove);
+
+  const splitBtn = e.target.closest('.src-split');
+  if (splitBtn) {
+    const id = +splitBtn.dataset.id;
+    const raw = document.querySelector(`.src-raw[data-id="${id}"]`).value;
+    if (!raw.trim()) return toast('Paste a configuration first.');
+    busy(splitBtn, true, 'Checking…');
+    try {
+      const { chunks } = await (await api('/api/split', { text: raw })).json();
+      if (chunks.length < 2) { toast('Only one switch detected in this paste.'); return; }
+      const idx = state.sources.findIndex((s) => s.id === id);
+      const replacement = chunks.map((c, i) => ({ id: ++srcSeq, name: c.name || `Switch ${idx + i + 1}`, raw: c.text, detection: null, config: null, vendorOverride: '' }));
+      state.sources.splice(idx, 1, ...replacement);
+      renderSources();
+      toast(`Split into ${chunks.length} switches.`);
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      busy(splitBtn, false);
+    }
+    return;
+  }
+
   const btn = e.target.closest('.src-analyze');
   if (!btn) return;
   const id = +btn.dataset.id;

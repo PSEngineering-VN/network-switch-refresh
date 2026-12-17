@@ -199,6 +199,7 @@
       <li>Only hostname, default gateway, STP mode and domain are checked for conflicts across sources; NTP/DNS/syslog server lists are not merged — the first source's lists are kept silently.</li>
       <li>"Download all configs" triggers one browser download per target in quick succession (no zip yet).</li>
       <li>The as-built workbook's Before tab represents every source switch combined, tagged by original switch, not one real device.</li>
+      <li>"Detect multiple switches in this paste" looks for an explicit separator line, or more than one hostname/sysname line, and is not a parser — it can split a single device's config if that device's dump happens to repeat a hostname-like line (e.g. an old/new hostname shown together), and it won't catch two devices that don't set a hostname at all. Review the resulting source cards before analyzing.</li>
     </ul>
   </dialog>
   <script>

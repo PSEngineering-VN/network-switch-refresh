@@ -5,20 +5,22 @@
 A lab web app for switch-refresh engagements. You paste a customer's switch config; the app detects the vendor and model, parses every port into one vendor-neutral model, maps the ports onto a replacement switch in an editable grid, and generates a paste-ready config for the new switch plus an as-built `.xlsx`.
 
 - Local folder: `~/Development/projects/network-refresh/` (named differently from the repo)
-- Repo: `PSEngineering-VN/network-switch-refresh` (private), branch `main`, HEAD `28c6075` at the start of this session, not yet committed
-- Stack: Node 22 + Express 4, plain HTML/CSS/JS frontend, `exceljs`. 851 tests (`npm test`).
+- Repo: `PSEngineering-VN/network-switch-refresh` (private), branch `main`, HEAD `339933e` at the start of this session, not yet committed
+- Stack: Node 22 + Express 4, plain HTML/CSS/JS frontend, `exceljs`. 856 tests (`npm test`).
 - **Live:** ps-tools LXC `10.254.90.13`, port **8084**, at `http://switch-refresh.arctiq.lab`, with a card on `pstools.arctiq.lab`.
 - **Deploy:** `cd /opt/network-switch-refresh && git pull && cd /opt/ps-tools-frontend && docker compose up -d --build network-switch-refresh`. The service block lives in `ps-tools-frontend/docker-compose.yml`. Don't run the app repo's own compose file on the LXC: both use the same container name.
 
 ## Next feature (goal of the next session): zip download + multi-switch as-built
 
-The planner, API and UI for N-to-M are now built end-to-end and verified in headless Chrome (full flow: paste/upload several sources, add several target rows, build the mapping, edit per target, generate, download). What's left is polish, not a missing capability:
+The planner, API and UI for N-to-M are built end-to-end and verified in headless Chrome (full flow: paste/upload several sources, add several target rows, build the mapping, edit per target, generate, download; plus the paste-splitting shortcut below). What's left is polish, not a missing capability:
 
 1. **"Download all configs" has no zip** — it fires one browser download per target 150ms apart (see `downloadAllCfgBtn` in `app.js`). Works, but add a server-side zip endpoint (`archiver` or similar; not a current dependency) if the user wants one file instead of N.
 2. **`src/lib/xlsx.js`'s as-built is still one source/one target per call.** The Output step now calls `/api/export/xlsx` once per target, with `source` set to `state.plan.merged` (every source's ports, tagged, unioned) — so today's single Before/After tab pair shows the *combined* sources as "Before" against one target as "After", not a tab per real source switch. `mappingSheet`'s "Source Interface" column shows the original port name but not which switch it came from (`sourceSwitch` isn't in the sheet yet). Extend `buildWorkbook` for a Before tab per actual source switch and a source-switch column in Port Mapping — check `test/xlsx.test.js`'s single-pair assertions (cell `B2`, sheet names) before changing shape, since adding a column shifts every column reference in that test.
 3. **Known shortcoming in the planner (unchanged):** a LAG or SVI whose member ports land on more than one target is placed on whichever target holds the most of them, with a warning — never split or duplicated. Confirm that's acceptable before a real LAG-heavy consolidation.
 4. **Known shortcoming (unchanged):** only hostname/default gateway/STP mode/domain are checked for cross-source conflicts on consolidation. NTP/DNS/syslog server lists are *not* unioned — the merged config silently keeps only the first source's lists. `plan.js`'s `mergeSources` `fields` loop only handles scalar fields; list fields need separate handling if the user wants them unioned too.
-5. **Version indicator relies on `.git` being in the Docker build context.** It was initially broken by `.dockerignore` excluding `.git` outright (first lab deploy failed with "not found" on `COPY .git ./.git`); fixed by removing that line — see its comment for why it's safe (the gitinfo stage never ships into the final image). If a future setup builds this image without `.git` present at all (e.g. a CI export that only ships a tarball), `/api/version` degrades to `commit: "dev"` rather than failing the build — check this still shows the right commit after the next lab deploy.
+5. **Known shortcoming (new) in `src/lib/split.js`'s "Detect multiple switches in this paste":** it's a heuristic (hard separator line, or a repeated hostname/sysname/host-name line), not a parser. It can over-split one real device whose own dump happens to show a hostname line twice (an as-found sample, `comware-5130-irf-sample.txt`, does exactly this — two `display curr` dumps with an old and new `sysname` concatenated — which is why `test/split.test.js` doesn't use that fixture for its 3-way split case), and it won't split two devices that never set a hostname at all. The resulting source cards are always left for the user to review/rename/edit before analyzing — never auto-analyzed.
+6. **Version indicator deploy gotcha, fixed but worth re-verifying once:** `.dockerignore` originally excluded `.git` outright, breaking the lab build (`COPY .git ./.git`: "not found"). Fixed by removing that line (see its comment — the gitinfo stage never ships `.git` into the final image). Confirmed locally with a clean `docker build` + running container reporting the real commit via `/api/version`, but double-check the actual lab rebuild shows the right commit too.
+7. **Static assets are now served with `Cache-Control: no-cache`** (see `server.js`), specifically because a stale cached `app.js` paired with a freshly deployed `index.html` (different element IDs) fails silently — no console error, nothing happens on click. That's the most likely explanation for a "button does nothing" report right after a deploy. If that happens again: hard-refresh first, then check the browser console for errors, before assuming the backend is broken.
 
 ### What got built this session (N-to-M UI + version tag)
 - **Version/build indicator:** `Dockerfile` gained a `gitinfo` build stage that captures `git rev-parse --short HEAD` and a build timestamp into `COMMIT`/`BUILT_AT` files baked into the image (no `.git` shipped in the final image). `GET /api/version` serves `{version, commit, builtAt}` (falls back to `commit: "dev"` locally, where those files don't exist). Shown in the page footer — after a deploy, refresh and check the commit hash matches what you pushed.
@@ -32,6 +34,7 @@ The planner, API and UI for N-to-M are now built end-to-end and verified in head
   - `test/plan.test.js` already covered the backend; this session's verification was a headless-Chrome script driving the real page (see Gotchas) rather than a new automated frontend test suite — there isn't one in this repo yet.
 - **Real bug found and fixed during that verification:** loading a sample or uploading a file into a source card updated the visible `<textarea>` directly but never wrote `state.sources[i].raw`; adding a second source then called `renderSources()`, which rebuilds the whole list from `state` and silently wiped the first source's pasted/loaded text. Fixed by writing `state` in both the sample-select and file-upload handlers (`public/js/app.js`).
 - **`src/lib/plan.js`:** `planConversion` now also returns `merged` (every source's ports, unioned and tagged) alongside `targets`, so the UI has something to show as "Before" for an as-built when there's more than one real source.
+- **"Detect multiple switches in this paste" (`src/lib/split.js`, `POST /api/split`):** a source card's text doesn't have to be exactly one switch. The button splits on an explicit separator line (dashes/equals/hashes/asterisks repeated, a form feed, or a repeated "Building configuration..." banner) if there is one, else on more than one hostname/sysname/host-name line across the vendors this app supports; one source card becomes N, named from the detected hostnames, left for the user to review before analyzing each. See `test/split.test.js`.
 
 ## What got done two sessions ago (multi-vendor build + lab deploy)
 
@@ -86,6 +89,7 @@ The planner, API and UI for N-to-M are now built end-to-end and verified in head
 | `src/model.js` | Canonical model, VLAN list helpers, `withReferencedVlans` |
 | `src/lib/mapping.js` | `mapConfig`: one source onto one target build. Exports `byPosition`/`digits`/`carryOver`/`blankPort` too, reused by `plan.js` |
 | `src/lib/plan.js` | `planConversion`: N sources → M targets. Merges sources (VLAN union, LAG renumber, conflict warnings), fills all targets' ports in one pass |
+| `src/lib/split.js` | `splitConfigs`: heuristic split of one pasted blob into several switch configs, for "Detect multiple switches in this paste" |
 | `src/lib/catalog.js` | Target models; spreads in `src/vendors/*/models.js` |
 | `src/lib/xlsx.js` | As-built workbook; table names must not look like cell references |
 | `src/vendors/index.js` | Vendor registry plus detection scoring (`VENDOR_IDS`) |
@@ -96,5 +100,6 @@ The planner, API and UI for N-to-M are now built end-to-end and verified in head
 | `Dockerfile` | `gitinfo` build stage captures the commit/build time for `/api/version`; needs `.git` present in the build context (it is, on the LXC, after `git pull`) |
 | `test/matrix.test.js` | Every sample against every model, round trip. Run after any parser, generator or mapping change |
 | `test/plan.test.js` | N→M planner: 1:1, 2→1 consolidation, 1→2 expansion, overflow |
+| `test/split.test.js` | Paste-splitting heuristic: single config untouched, separator line, repeated hostname lines across vendors |
 | `README.md` | Known limitations (keep in sync with the popup) |
 | `~/Development/projects/ps-tools-frontend/` | Lab stack compose file and landing page |

@@ -5,6 +5,7 @@ const express = require('express');
 const { publicCatalog, getModel } = require('./src/lib/catalog');
 const { mapConfig } = require('./src/lib/mapping');
 const { planConversion } = require('./src/lib/plan');
+const { splitConfigs } = require('./src/lib/split');
 const { buildWorkbook } = require('./src/lib/xlsx');
 const vendors = require('./src/vendors');
 const { withReferencedVlans } = require('./src/model');
@@ -12,7 +13,11 @@ const { withReferencedVlans } = require('./src/model');
 const SAMPLES_DIR = path.join(__dirname, 'samples', 'configs');
 const app = express();
 app.use(express.json({ limit: '10mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// no-cache (not no-store): the browser still revalidates with a conditional GET
+// and gets a cheap 304 when unchanged, but never silently serves a stale app.js
+// against a newer index.html after a redeploy — that mismatch fails silently
+// (old script querying IDs a new page doesn't have) rather than erroring loudly.
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
 // Baked in by the Dockerfile's gitinfo stage; absent in a local `npm start`.
 const readTrimmed = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf8').trim(); } catch { return null; } };
@@ -47,6 +52,13 @@ app.get('/api/samples/:name', (req, res) => {
   const file = path.join(SAMPLES_DIR, name);
   if (!fs.existsSync(file)) return res.status(404).send('Not found');
   res.type('text/plain').send(fs.readFileSync(file, 'utf8'));
+});
+
+// Best-effort split of one pasted blob into several switch configs; see src/lib/split.js.
+app.post('/api/split', (req, res) => {
+  const text = String(req.body.text || '');
+  if (!text.trim()) return res.status(400).json({ error: 'Paste a configuration first.' });
+  res.json({ chunks: splitConfigs(text) });
 });
 
 app.post('/api/parse', (req, res) => {
