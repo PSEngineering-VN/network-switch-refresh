@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Network Switch Refresh</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233fa9f5'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='14' font-weight='800' text-anchor='middle' fill='%230b1622'%3EPS%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/arctic.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">
+      <span class="brand-mark">PS</span>
+      <span class="brand-name">Network Switch Refresh</span>
+      <span class="brand-sub">Cisco · Fortinet · Aruba</span>
+    </a>
+    <ol class="stepper" id="stepper">
+      <li data-step="1" class="active">1 Import</li>
+      <li data-step="2">2 Review</li>
+      <li data-step="3">3 Map</li>
+      <li data-step="4">4 Output</li>
+    </ol>
+  </header>
+
+  <main>
+    <!-- 1. Import -->
+    <section class="panel" id="p-import">
+      <div class="panel-head">
+        <h2><span class="num">01</span>Import existing configuration</h2>
+        <p class="hint">Paste a <span class="mono">show running-config</span> / full config backup, or drop a file.</p>
+      </div>
+      <div class="dropzone" id="dropzone">
+        <textarea class="config" id="configText" spellcheck="false" placeholder="Paste switch configuration here, or drag a .txt / .cfg / .conf file onto this box…"></textarea>
+      </div>
+      <div class="row" style="margin-top:0.85rem; justify-content:space-between">
+        <div class="row">
+          <label class="field"><span>Load sample</span>
+            <select id="sampleSelect"><option value="">— choose a sample —</option></select>
+          </label>
+          <label class="field"><span>Upload file</span>
+            <input type="file" id="fileInput" accept=".txt,.cfg,.conf,.log,text/plain">
+          </label>
+          <label class="field"><span>Vendor</span>
+            <select id="vendorOverride"><option value="">Auto-detect</option></select>
+          </label>
+        </div>
+        <button class="btn btn-primary" id="analyzeBtn">Analyze configuration</button>
+      </div>
+      <div id="importError" class="notice error" hidden style="margin-top:0.85rem"></div>
+    </section>
+
+    <!-- 2. Review -->
+    <section class="panel" id="p-review" hidden>
+      <div class="panel-head">
+        <h2><span class="num">02</span>Detected switch</h2>
+        <span id="confidence"></span>
+      </div>
+      <div class="cards" id="summaryCards"></div>
+      <h3>Detection evidence</h3>
+      <div class="chips" id="evidence"></div>
+      <h3>VLANs</h3>
+      <div class="chips" id="vlanChips"></div>
+      <h3>Global features</h3>
+      <div class="chips" id="globalChips"></div>
+      <h3>Ports</h3>
+      <div class="row" style="margin-bottom:0.6rem">
+        <label class="toggle"><input type="checkbox" id="srcConfiguredOnly" checked> Configured ports only</label>
+        <span class="hint" id="srcPortCount"></span>
+      </div>
+      <div class="table-wrap"><table id="srcTable"></table></div>
+      <details id="unparsedBox" hidden>
+        <summary id="unparsedSummary"></summary>
+        <pre class="code" id="unparsedLines"></pre>
+      </details>
+    </section>
+
+    <!-- 3. Map -->
+    <section class="panel" id="p-map" hidden>
+      <div class="panel-head">
+        <h2><span class="num">03</span>Replacement switch &amp; port mapping</h2>
+        <p class="hint">Settings carry over port-for-port. Edit any cell, or reassign a source port to move its config.</p>
+      </div>
+      <div class="row">
+        <label class="field"><span>Target vendor</span><select id="tgtVendor"></select></label>
+        <label class="field"><span>Target model</span><select id="tgtModel"></select></label>
+        <label class="field"><span>Stack members</span><input type="number" id="tgtMembers" min="1" value="1" style="width:6rem"></label>
+        <label class="field"><span>New hostname</span><input type="text" id="tgtHostname" style="width:14rem"></label>
+        <button class="btn btn-primary" id="mapBtn">Build mapping</button>
+      </div>
+
+      <div id="mapBody" hidden>
+        <h3>Switch-wide features</h3>
+        <div class="toggle-row">
+          <label class="toggle"><input type="checkbox" id="gDhcp"> DHCP snooping</label>
+          <label class="field"><span>Snooping VLANs</span><input type="text" id="gDhcpVlans" class="mono" placeholder="e.g. 10,20" style="width:11rem"></label>
+          <label class="toggle"><input type="checkbox" id="gIgmp"> IGMP snooping</label>
+          <label class="field"><span>IGMP VLANs (blank = all)</span><input type="text" id="gIgmpVlans" class="mono" placeholder="all" style="width:11rem"></label>
+          <label class="field"><span>Spanning tree</span>
+            <select id="gStp"><option value="">(vendor default)</option><option value="rapid-pvst">rapid-pvst</option><option value="pvst">pvst</option><option value="rstp">rstp</option><option value="mstp">mstp</option></select>
+          </label>
+        </div>
+        <div id="mapWarnings" class="notice" hidden style="margin-top:0.9rem"></div>
+
+        <h3>Port mapping</h3>
+        <div class="row" style="margin-bottom:0.6rem; justify-content:space-between">
+          <div class="row">
+            <label class="toggle"><input type="checkbox" id="mapConfiguredOnly"> Configured ports only</label>
+            <span class="hint" id="mapCount"></span>
+          </div>
+          <div class="row">
+            <span class="hint">Bulk (selected rows):</span>
+            <button class="btn btn-secondary btn-sm" data-bulk="dhcpSnoopingTrust:true">DHCP trust on</button>
+            <button class="btn btn-secondary btn-sm" data-bulk="dhcpSnoopingTrust:false">DHCP trust off</button>
+            <button class="btn btn-secondary btn-sm" data-bulk="igmpSnooping:true">IGMP on</button>
+            <button class="btn btn-secondary btn-sm" data-bulk="igmpSnooping:false">IGMP off</button>
+            <button class="btn btn-secondary btn-sm" data-bulk="edgePort:true">Edge on</button>
+            <button class="btn btn-secondary btn-sm" data-bulk="enabled:false">Shutdown</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table class="grid" id="mapTable"></table></div>
+        <div class="row" style="margin-top:1rem; justify-content:flex-end">
+          <button class="btn btn-primary" id="generateBtn">Generate configuration</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Output -->
+    <section class="panel" id="p-output" hidden>
+      <div class="panel-head">
+        <h2><span class="num">04</span>Output</h2>
+        <div class="row">
+          <button class="btn btn-secondary" id="copyBtn">Copy config</button>
+          <button class="btn btn-secondary" id="downloadCfgBtn">Download config</button>
+          <button class="btn btn-primary" id="downloadXlsxBtn">Download as-built (.xlsx)</button>
+        </div>
+      </div>
+      <div class="split">
+        <div>
+          <h3 style="margin-top:0">Before — <span id="beforeLabel"></span></h3>
+          <pre class="code" id="beforeCode"></pre>
+        </div>
+        <div>
+          <h3 style="margin-top:0">After — <span id="afterLabel"></span></h3>
+          <pre class="code" id="afterCode"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">PS Engineering lab tools · configs are processed on this server and not stored</footer>
+  <div class="toast" id="toast"></div>
+  <script src="js/app.js"></script>
+</body>
+</html>

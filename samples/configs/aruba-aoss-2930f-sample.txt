@@ -1,0 +1,243 @@
+; JL256A Configuration Editor; Created on release #WC.16.11.0015
+; Ver #14:01.4f.f8.1d.9b.3f.bf.bb.ef.7c.59.fc.6b.fb.9f.fc.ff.ff.37.ef:05
+hostname "BLDG-A-IDF2-2930F-01"
+module 1 type jl256a
+trunk 49-50 trk1 lacp
+timesync sntp
+sntp unicast
+sntp server priority 1 10.10.1.10
+time daylight-time-rule continental-us-and-canada
+time timezone -300
+ip default-gateway 10.10.99.1
+ip dns domain-name "corp.example.local"
+ip dns server-address priority 1 10.10.1.10
+ip dns server-address priority 2 10.10.1.11
+logging 10.10.1.20
+snmp-server community "EXAMPLE-RO" restricted
+aaa authentication ssh login local none
+interface 1
+   name "USER-DESK-201"
+   exit
+interface 2
+   name "USER-DESK-202"
+   exit
+interface 3
+   name "USER-DESK-203"
+   exit
+interface 4
+   name "USER-DESK-204"
+   exit
+interface 5
+   name "USER-DESK-205"
+   exit
+interface 6
+   name "USER-DESK-206"
+   exit
+interface 7
+   name "USER-DESK-207"
+   exit
+interface 8
+   name "USER-DESK-208"
+   exit
+interface 9
+   name "USER-DESK-209"
+   exit
+interface 10
+   name "USER-DESK-210"
+   exit
+interface 11
+   name "USER-DESK-211"
+   exit
+interface 12
+   name "USER-DESK-212"
+   exit
+interface 13
+   name "USER-DESK-213"
+   exit
+interface 14
+   name "USER-DESK-214"
+   exit
+interface 15
+   name "USER-DESK-215"
+   exit
+interface 16
+   name "USER-DESK-216"
+   exit
+interface 17
+   name "USER-DESK-217"
+   exit
+interface 18
+   name "USER-DESK-218"
+   exit
+interface 19
+   name "USER-DESK-219"
+   exit
+interface 20
+   name "USER-DESK-220"
+   exit
+interface 21
+   name "USER-DESK-221"
+   exit
+interface 22
+   name "USER-DESK-222"
+   exit
+interface 23
+   name "USER-DESK-223"
+   exit
+interface 24
+   name "USER-DESK-224"
+   exit
+interface 25
+   name "USER-DESK-225"
+   exit
+interface 26
+   name "USER-DESK-226"
+   exit
+interface 27
+   name "USER-DESK-227"
+   exit
+interface 28
+   name "USER-DESK-228"
+   exit
+interface 29
+   name "USER-DESK-229"
+   exit
+interface 30
+   name "USER-DESK-230"
+   exit
+interface 31
+   name "AP-IDF2-01"
+   exit
+interface 32
+   name "AP-IDF2-02"
+   exit
+interface 33
+   name "AP-IDF2-03"
+   exit
+interface 34
+   name "AP-IDF2-04"
+   exit
+interface 35
+   name "PRINTER-01"
+   no power-over-ethernet
+   exit
+interface 36
+   name "PRINTER-02"
+   no power-over-ethernet
+   exit
+interface 37
+   name "PRINTER-03"
+   no power-over-ethernet
+   exit
+interface 38
+   name "PRINTER-04"
+   no power-over-ethernet
+   exit
+interface 39
+   name "CAMERA-01"
+   exit
+interface 40
+   name "CAMERA-02"
+   exit
+interface 41
+   name "CAMERA-03"
+   exit
+interface 42
+   name "CAMERA-04"
+   exit
+interface 43
+   name "CONF-ROOM-TV"
+   speed-duplex 100-full
+   exit
+interface 44
+   name "UNUSED"
+   disable
+   exit
+interface 45
+   name "UNUSED"
+   disable
+   exit
+interface 46
+   name "UNUSED"
+   disable
+   exit
+interface 47
+   name "SPARE-WAS-FW-P2P"
+   exit
+interface 49
+   name "UPLINK-CORE-SW01"
+   exit
+interface 50
+   name "UPLINK-CORE-SW02"
+   exit
+dhcp-snooping
+dhcp-snooping vlan 10 20 30 50
+dhcp-snooping trust Trk1
+dhcp-snooping authorized-server 10.10.1.30
+vlan 1
+   name "DEFAULT_VLAN"
+   untagged 47-48,51-52,Trk1
+   no untagged 1-46
+   no ip address
+   exit
+vlan 10
+   name "DATA"
+   untagged 1-30,43
+   tagged 31-34,Trk1
+   no ip address
+   ip igmp
+   exit
+vlan 20
+   name "VOICE"
+   tagged 1-30,Trk1
+   voice
+   no ip address
+   ip igmp
+   exit
+vlan 30
+   name "WIRELESS-MGMT"
+   untagged 31-34
+   tagged Trk1
+   no ip address
+   ip igmp
+   exit
+vlan 40
+   name "GUEST-WIFI"
+   tagged 31-34,Trk1
+   no ip address
+   ip igmp
+   exit
+vlan 50
+   name "PRINTERS"
+   untagged 35-38
+   tagged Trk1
+   no ip address
+   exit
+vlan 60
+   name "CAMERAS"
+   untagged 39-42
+   tagged Trk1
+   no ip address
+   ip igmp
+   exit
+vlan 99
+   name "NET-MGMT"
+   tagged Trk1
+   ip address 10.10.99.14 255.255.255.0
+   ip igmp
+   exit
+vlan 999
+   name "BLACKHOLE"
+   untagged 44-46
+   no ip address
+   exit
+spanning-tree
+spanning-tree 1-43 admin-edge-port
+spanning-tree 1-30 bpdu-protection
+spanning-tree Trk1 priority 4
+loop-protect 1-46
+no tftp server
+no autorun
+no dhcp config-file-update
+no dhcp image-file-update
+password manager

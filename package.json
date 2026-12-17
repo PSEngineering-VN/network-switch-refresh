@@ -1,0 +1,27 @@
+{
+  "name": "network-switch-refresh",
+  "version": "1.0.0",
+  "description": "Parse Cisco/Fortinet/Aruba switch configs, map ports to replacement hardware, generate config + as-built xlsx",
+  "main": "server.js",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3"
+  },
+  "private": "true",
+  "engines": {
+    "node": ">=20"
+  }
+}

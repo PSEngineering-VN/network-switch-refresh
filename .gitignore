@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+*.log
+# Reference only; keep engagement spreadsheets out of the repo.
+sample-as-built/
