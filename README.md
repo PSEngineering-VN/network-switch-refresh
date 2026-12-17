@@ -31,11 +31,11 @@ this app has a Node backend, so the container runs Node on port 3000 instead of 
 cd /opt
 git clone https://github.com/PSEngineering-VN/network-switch-refresh.git
 cd network-switch-refresh
-docker compose up -d --build     # publishes 8082 -> 3000
+docker compose up -d --build     # publishes 8084 -> 3000
 ```
 
 Then add a proxy host on the nginx LXC (for example `switch-refresh.arctiq.lab`
-→ `10.254.90.13:8082`) and turn on the card in `ps-tools-frontend/frontend/index.html`.
+→ `10.254.90.13:8084`) and turn on the card in `ps-tools-frontend/frontend/index.html`.
 
 ## Layout
 
