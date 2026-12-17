@@ -179,6 +179,7 @@ $('sourcesList').addEventListener('click', async (e) => {
       renderSources();
       toast(`Split into ${chunks.length} switches.`);
     } catch (err) {
+      console.error(err);
       toast(err.message);
     } finally {
       busy(splitBtn, false);
@@ -384,7 +385,9 @@ $('mapBtn').addEventListener('click', async () => {
     renderMapTable();
     $('mapBody').hidden = false;
     setStep(3);
+    $('mapBody').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
+    console.error(err);
     toast(err.message);
   } finally {
     busy(btn, false);
@@ -579,6 +582,7 @@ $('generateBtn').addEventListener('click', async () => {
     setStep(4);
     $('p-output').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
+    console.error(err);
     toast(err.message);
   } finally {
     busy(btn, false);
@@ -626,6 +630,7 @@ $('downloadXlsxBtn').addEventListener('click', async () => {
     const name = (res.headers.get('Content-Disposition') || '').match(/filename="(.+)"/)?.[1] || 'as-built.xlsx';
     download(await res.blob(), name);
   } catch (err) {
+    console.error(err);
     toast(err.message);
   } finally {
     busy(btn, false);
