@@ -383,9 +383,10 @@ $('mapBtn').addEventListener('click', async () => {
     loadGlobalsForActiveTarget();
     renderPlanWarnings();
     renderMapTable();
+    $('p-map').hidden = false;
     $('mapBody').hidden = false;
     setStep(3);
-    $('mapBody').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('p-map').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     console.error(err);
     toast(err.message);
