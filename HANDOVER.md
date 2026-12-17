@@ -5,32 +5,27 @@
 A lab web app for switch-refresh engagements. You paste a customer's switch config; the app detects the vendor and model, parses every port into one vendor-neutral model, maps the ports onto a replacement switch in an editable grid, and generates a paste-ready config for the new switch plus an as-built `.xlsx`.
 
 - Local folder: `~/Development/projects/network-refresh/` (named differently from the repo)
-- Repo: `PSEngineering-VN/network-switch-refresh` (private), branch `main`, HEAD `2b2f3d3`, clean working tree
-- Stack: Node 22 + Express 4, plain HTML/CSS/JS frontend, `exceljs`. 847 tests (`npm test`).
+- Repo: `PSEngineering-VN/network-switch-refresh` (private), branch `main`, HEAD `28c6075` at the start of this session, not yet committed
+- Stack: Node 22 + Express 4, plain HTML/CSS/JS frontend, `exceljs`. 851 tests (`npm test`).
 - **Live:** ps-tools LXC `10.254.90.13`, port **8084**, at `http://switch-refresh.arctiq.lab`, with a card on `pstools.arctiq.lab`.
 - **Deploy:** `cd /opt/network-switch-refresh && git pull && cd /opt/ps-tools-frontend && docker compose up -d --build network-switch-refresh`. The service block lives in `ps-tools-frontend/docker-compose.yml`. Don't run the app repo's own compose file on the LXC: both use the same container name.
 
-## Next feature (the goal of the next session): multi-switch, N→M conversion
+## Next feature (goal of the next session): finish N→M — generate/export + UI
 
-The user wants to paste or upload **several** switch configs at once and convert them into a new infrastructure with the **same number, fewer (consolidate) or more (expand)** switches.
+Design is settled (see `PRD.md` §6) and the backend planner is built and tested. What's left is wiring it to output and to a UI. Everything below is single-switch still:
+- **UI state:** `public/js/app.js` holds one source and one target in `state`: `state.raw`, `state.source`, `state.target`, `state.targetModel`, `state.members`. The four steps (Import → Review → Map → Output) assume one of each. Not touched yet.
+- **API:** `/api/parse` is still one source at a time (call it once per pasted config; it already works fine for that — no change needed there). `/api/generate` and `/api/export/xlsx` still take exactly one `target` — they need to be called once per planned target, or get a multi-target variant.
+- **`src/lib/plan.js` (`planConversion`) is built**: takes `sources: [{name, config}]` and `targets: [{hostname, modelId, members}]`, returns `{targets: [{spec, target, warnings, unmappedSource}], warnings, unmappedSource}`. It merges sources (VLAN union, LAG renumbering, first-source-wins on hostname/gateway/STP/domain, all warned), then fills every target's ports in one pass across all of them in source order — so 1 source → 2 targets spills from target 1 into target 2, and 2 sources → 1 target appends the second source's ports after the first's, both using `mapping.js`'s access/uplink-aware fill. Each physical port carries `sourceSwitch`. `POST /api/plan` exposes it; see `test/plan.test.js` for the 1:1 / 2→1 / 1→2 / overflow cases it's checked against.
+- **Known shortcoming in the planner (new, not yet fixed):** a LAG or SVI whose member ports land on more than one target is placed on whichever target holds the most of them, with a warning — it is never split or duplicated across targets. Decide with the user whether that's acceptable before relying on it for a real LAG-heavy consolidation.
+- **Known shortcoming (new):** only hostname/default gateway/STP mode/domain are checked for cross-source conflicts. NTP/DNS/syslog server lists are *not* unioned — the merged config silently keeps only the first source's lists. Confirm whether these should be unioned too; if so, extend the `fields` loop in `plan.js`'s `mergeSources` (list fields need different handling than the scalar fields it currently covers).
 
-How the code works today (everything is single-switch):
-- **UI state:** `public/js/app.js` holds one source and one target in `state`: `state.raw`, `state.source`, `state.target`, `state.targetModel`, `state.members`. The four steps (Import → Review → Map → Output) assume one of each.
-- **API:** `server.js` `/api/parse` takes one `text`. `/api/map` takes `{source, targetModel, members}`. `/api/generate` and `/api/export/xlsx` take one `target`.
-- **Mapping:** `src/lib/mapping.js` `mapConfig(source, modelId, members)` lays one source's physical ports onto one target build. It fills access ports in order, then uplinks, with configured uplinks taking uplink slots before blank ones. Overflow spills into the other port type, then becomes a warning. It also copies LAGs/SVIs and calls `withReferencedVlans`.
-- **Stacks already exist inside one switch:** `position.member` and `catalog.expandPorts(id, members)`. A stack is one config, though, while N→M means separate configs or hostnames.
+### Next steps, in order
+1. `server.js`: a way to get every target's generated config out of one `/api/plan` result — either loop `/api/generate` per target client-side, or add a server-side zip endpoint (`archiver` or similar; not a current dependency).
+2. `src/lib/xlsx.js`: extend `buildWorkbook` for N sources/M targets — a Before/After tab per switch (not just one pair) and a source-switch column in Port Mapping. Check `test/xlsx.test.js` for the current single-pair contract before changing it.
+3. `public/js/app.js` + `index.html`: multi-paste/upload (repeatable Import rows), a target-list builder (hostname/model/members per row, add/remove), and a grid with a source-switch column plus a target selector when there's more than one target. The single-switch path should stay a thin special case (1 source, 1 target) of the same UI, not a second code path.
+4. Run `npm test`, check the UI in headless Chrome, commit, deploy.
 
-Design questions to settle with the user **before building**. Ask; don't guess.
-1. **Target unit:** is a target "switch" a standalone box with its own config, or can consolidation target one stack, which already works via `members`?
-2. **Assignment:** auto-pack ports by order, with manual reassignment in the grid (the current UX)? Or does the user assign whole source switches or port ranges to targets?
-3. **Merge conflicts when consolidating:** the same VLAN ID with different names; hostname, management IP, SVIs and default gateway differing per source; LAG IDs colliding (Po1 on two sources); conflicting global settings (STP mode, NTP, DNS). The likely approach is to union VLANs, renumber LAGs, and warn on conflicts, but confirm.
-4. **Expansion:** split by port order, by VLAN or role, or by uplinks? How are uplinks and LAGs to the core duplicated per target?
-5. **Mixed vendors in one batch:** each paste is detected on its own; can targets be mixed-vendor?
-6. **Outputs:** one config per target plus one combined as-built? A zip download? The as-built needs Before/After tabs per switch, and the Port Mapping tab needs a source-switch column.
-
-Suggested shape: keep `mapConfig` as the per-target worker. Add a planner layer, for example `src/lib/plan.js`, that turns N parsed sources plus M target specs `{hostname, modelId, members}` into M "virtual sources" (a merged or split `SwitchConfig` for each target), then calls `mapConfig` once per target. That reuses every generator unchanged. Each port needs a `sourceSwitch` tag (hostname or index) next to the existing `sourceName`, so the grid and as-built can show where it came from.
-
-## What got done in the last session
+## What got done two sessions ago (multi-vendor build + lab deploy)
 
 1. **Deployed** the app to the lab (port moved 8082 → 8084, since 8082/8083 are used by buildsheet and syslog-hub). Updated the `ps-tools-frontend` landing page: Arctic theme, live cards that open in a new tab, RS/UC/SEC/OPS tags, and a Syslog Hub card.
 2. **Six vendors added**, for 9 in total: Arista EOS; Juniper (Junos brace and `set` formats in, Mist template JSON in, `set` out); Meraki (Dashboard switch-ports CSV in and out); Dell OS10; HPE Comware 7; Extreme EXOS and VOSS. Each lives in `src/vendors/<id>/`, and its target models are in `src/vendors/<id>/models.js`, spread into `src/lib/catalog.js`. 25 target models in total.
@@ -81,7 +76,8 @@ Suggested shape: keep `mapConfig` as the per-target worker. Add a planner layer,
 | File | Why it matters |
 |---|---|
 | `src/model.js` | Canonical model, VLAN list helpers, `withReferencedVlans` |
-| `src/lib/mapping.js` | `mapConfig`: one source onto one target build. The planner will call it per target |
+| `src/lib/mapping.js` | `mapConfig`: one source onto one target build. Exports `byPosition`/`digits`/`carryOver`/`blankPort` too, reused by `plan.js` |
+| `src/lib/plan.js` | `planConversion`: N sources → M targets. Merges sources (VLAN union, LAG renumber, conflict warnings), fills all targets' ports in one pass |
 | `src/lib/catalog.js` | Target models; spreads in `src/vendors/*/models.js` |
 | `src/lib/xlsx.js` | As-built workbook; table names must not look like cell references |
 | `src/vendors/index.js` | Vendor registry plus detection scoring (`VENDOR_IDS`) |
@@ -90,5 +86,6 @@ Suggested shape: keep `mapConfig` as the per-target worker. Add a planner layer,
 | `public/js/app.js` | Four-step UI; single-switch `state` is the main thing to restructure |
 | `public/index.html` | Markup, including the Known limitations dialog |
 | `test/matrix.test.js` | Every sample against every model, round trip. Run after any parser, generator or mapping change |
+| `test/plan.test.js` | N→M planner: 1:1, 2→1 consolidation, 1→2 expansion, overflow |
 | `README.md` | Known limitations (keep in sync with the popup) |
 | `~/Development/projects/ps-tools-frontend/` | Lab stack compose file and landing page |

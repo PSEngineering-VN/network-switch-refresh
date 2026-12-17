@@ -101,4 +101,4 @@ function mapConfig(source, targetModelId, members = 1) {
   return { target, warnings, unmappedSource: unmapped.map((p) => p.name) };
 }
 
-module.exports = { mapConfig };
+module.exports = { mapConfig, byPosition, digits, carryOver, blankPort };

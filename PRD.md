@@ -102,7 +102,19 @@ Follows the pattern already established by `ps-tools-frontend` /
    trunk ports.
 4. **xlsx generation library**: `exceljs` (Node).
 
-## 6. Sample data provided for this phase
+## 6. N-to-M multi-switch conversion (in progress)
+
+Decisions, settled with the user:
+1. **Target unit**: a target can be a stack (reuses `members`/`position.member`), not just a standalone box.
+2. **Assignment**: auto-pack by port/source order, editable afterward — same UX as single-switch today, no manual whole-switch-to-target assignment step.
+3. **Merge conflicts on consolidation**: union VLANs (first-seen name wins on a name conflict), auto-renumber colliding LAG IDs, first source wins on single-value global settings (hostname, default gateway, STP mode, domain). Every conflict is a warning, never silent.
+4. **Expansion**: split strictly by port order; no VLAN/role-aware grouping.
+5. **Mixed vendors**: a batch can mix source (and target) vendors freely.
+6. **Outputs**: one generated config file per target (bundled in a zip) plus one combined as-built workbook (Before/After tabs per switch, source-switch column in Port Mapping).
+
+Backend status: `src/lib/plan.js` (`planConversion`) and `POST /api/plan` are built and tested (`test/plan.test.js`). Still open: zip bundling for `/api/generate` across targets, the combined as-built workbook, and the whole UI (multi-paste/upload, target-list builder, grid with source-switch column). See `HANDOVER.md` for the up-to-date next-steps list and known shortcomings.
+
+## 7. Sample data provided for this phase
 
 - `sample-as-built/Switch-Tabs-Template_v4.1.xlsx` — real output format
   target (Aruba model tabs: 2920, 2930, 3810M, 5406, 6300, 8320, 8360).

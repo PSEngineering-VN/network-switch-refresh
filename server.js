@@ -4,6 +4,7 @@ const fs = require('fs');
 const express = require('express');
 const { publicCatalog, getModel } = require('./src/lib/catalog');
 const { mapConfig } = require('./src/lib/mapping');
+const { planConversion } = require('./src/lib/plan');
 const { buildWorkbook } = require('./src/lib/xlsx');
 const vendors = require('./src/vendors');
 const { withReferencedVlans } = require('./src/model');
@@ -55,6 +56,19 @@ app.post('/api/parse', (req, res) => {
 app.post('/api/map', (req, res) => {
   const { source, targetModel, members } = req.body;
   res.json(mapConfig(source, targetModel, Number(members) || 1));
+});
+
+// N->M: several sources, one or more targets. Each source is {name, config};
+// each target is {hostname, modelId, members}.
+app.post('/api/plan', (req, res) => {
+  const { sources, targets } = req.body;
+  if (!Array.isArray(sources) || !sources.length) return res.status(400).json({ error: 'At least one source is required.' });
+  if (!Array.isArray(targets) || !targets.length) return res.status(400).json({ error: 'At least one target is required.' });
+  try {
+    res.json(planConversion(sources, targets));
+  } catch (err) {
+    res.status(422).json({ error: err.message });
+  }
 });
 
 app.post('/api/generate', (req, res) => {
