@@ -68,6 +68,7 @@ Then add a proxy host on the nginx LXC (for example `switch-refresh.arctiq.lab`
 - VLANs that ports use but the source never declares are created automatically on the target (unnamed).
 - Timezones only carry over when the target syntax can express them. Otherwise the output says to set them manually.
 - Generated configs are a starting point. Always review before applying.
+- N-to-M (multi-switch) conversion: a LAG or VLAN interface whose member ports land on more than one target is placed on whichever target holds the most of them, with a warning — never split or duplicated. Only hostname/default gateway/STP mode/domain are checked for conflicts across sources; NTP/DNS/syslog lists are not unioned (the first source's lists are kept). "Download all configs" is one browser download per target, not a zip. The as-built's Before tab represents every source combined, not one real device.
 
 ## Adding a replacement model
 

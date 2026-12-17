@@ -178,7 +178,9 @@ function planConversion(sources, targetSpecs) {
   });
   // Ports that found no slot anywhere apply to every target's unmapped list equally;
   // surface them once at the plan level instead (see mergeWarnings above).
-  return { targets, warnings: mergeWarnings, unmappedSource: unmapped.map((p) => `${p.name} (${p.sourceSwitch})`) };
+  // `merged` (every source's ports, tagged and unioned) is returned too: it's the
+  // "Before" side for a multi-source as-built, since no single source is "the" source.
+  return { merged, targets, warnings: mergeWarnings, unmappedSource: unmapped.map((p) => `${p.name} (${p.sourceSwitch})`) };
 }
 
 module.exports = { mergeSources, planConversion };

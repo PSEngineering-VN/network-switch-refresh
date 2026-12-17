@@ -14,6 +14,15 @@ const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Baked in by the Dockerfile's gitinfo stage; absent in a local `npm start`.
+const readTrimmed = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf8').trim(); } catch { return null; } };
+const VERSION = {
+  version: require('./package.json').version,
+  commit: readTrimmed('COMMIT') || 'dev',
+  builtAt: readTrimmed('BUILT_AT'),
+};
+app.get('/api/version', (_req, res) => res.json(VERSION));
+
 const safeName = (s) => String(s || 'switch').replace(/[^\w.-]+/g, '_');
 
 // Unparsed lines are shown in the UI and exported to the as-built; never let secrets ride along.

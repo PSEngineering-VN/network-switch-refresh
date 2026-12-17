@@ -12,40 +12,28 @@
     <a class="brand" href="./">
       <span class="brand-mark">PS</span>
       <span class="brand-name">Network Switch Refresh</span>
-      <span class="brand-sub">9 vendors</span>
+      <span class="brand-sub">9 vendors · N-to-M</span>
     </a>
     <button type="button" class="limits-link" id="limitsBtn">Known limitations</button>
     <ol class="stepper" id="stepper">
       <li data-step="1" class="active">1 Import</li>
-      <li data-step="2">2 Review</li>
+      <li data-step="2">2 Review &amp; targets</li>
       <li data-step="3">3 Map</li>
       <li data-step="4">4 Output</li>
     </ol>
   </header>
 
   <main>
-    <!-- 1. Import -->
+    <!-- 1. Import (any number of source switches) -->
     <section class="panel" id="p-import">
       <div class="panel-head">
-        <h2><span class="num">01</span>Import existing configuration</h2>
-        <p class="hint">Paste a <span class="mono">show running-config</span> / full config backup, or drop a file.</p>
+        <h2><span class="num">01</span>Import existing configuration(s)</h2>
+        <p class="hint">Paste a <span class="mono">show running-config</span> / full config backup per switch, or drop a file. Add every switch you're consolidating or replacing.</p>
       </div>
-      <div class="dropzone" id="dropzone">
-        <textarea class="config" id="configText" spellcheck="false" placeholder="Paste switch configuration here, or drag a .txt / .cfg / .conf / .csv / .json file onto this box…"></textarea>
-      </div>
+      <div id="sourcesList"></div>
       <div class="row" style="margin-top:0.85rem; justify-content:space-between">
-        <div class="row">
-          <label class="field"><span>Load sample</span>
-            <select id="sampleSelect"><option value="">— choose a sample —</option></select>
-          </label>
-          <label class="field"><span>Upload file</span>
-            <input type="file" id="fileInput" accept=".txt,.cfg,.conf,.log,.csv,.json,text/plain,text/csv,application/json">
-          </label>
-          <label class="field"><span>Vendor</span>
-            <select id="vendorOverride"><option value="">Auto-detect</option></select>
-          </label>
-        </div>
-        <button class="btn btn-primary" id="analyzeBtn">Analyze configuration</button>
+        <button type="button" class="btn btn-secondary" id="addSourceBtn">+ Add another source switch</button>
+        <button class="btn btn-primary" id="continueToReviewBtn">Continue to review &amp; targets</button>
       </div>
       <div id="importError" class="notice error" hidden style="margin-top:0.85rem"></div>
     </section>
@@ -53,9 +41,10 @@
     <!-- 2. Review -->
     <section class="panel" id="p-review" hidden>
       <div class="panel-head">
-        <h2><span class="num">02</span>Detected switch</h2>
+        <h2><span class="num">02</span>Detected switches</h2>
         <span id="confidence"></span>
       </div>
+      <div class="tabs" id="reviewTabs"></div>
       <div class="cards" id="summaryCards"></div>
       <h3>Detection evidence</h3>
       <div class="chips" id="evidence"></div>
@@ -75,23 +64,34 @@
       </details>
     </section>
 
+    <!-- 2b. Targets (any number of destination switches/stacks) -->
+    <section class="panel" id="p-targets" hidden>
+      <div class="panel-head">
+        <h2><span class="num"></span>Replacement switch(es)</h2>
+        <p class="hint">One row per destination switch (or stack). Fewer rows than sources consolidates; more expands; one-to-one is a straight swap.</p>
+      </div>
+      <div id="targetsList"></div>
+      <div class="row" style="margin-top:0.85rem; justify-content:space-between">
+        <button type="button" class="btn btn-secondary" id="addTargetBtn">+ Add another target switch</button>
+        <button class="btn btn-primary" id="mapBtn">Build mapping</button>
+      </div>
+    </section>
+
     <!-- 3. Map -->
     <section class="panel" id="p-map" hidden>
       <div class="panel-head">
-        <h2><span class="num">03</span>Replacement switch &amp; port mapping</h2>
-        <p class="hint">Settings carry over port-for-port. Edit any cell, or reassign a source port to move its config.</p>
+        <h2><span class="num">03</span>Port mapping</h2>
+        <p class="hint">Settings carry over port-for-port. Edit any cell, or reassign a source switch/port to move its config to this target.</p>
       </div>
-      <div class="row">
-        <label class="field"><span>Target vendor</span><select id="tgtVendor"></select></label>
-        <label class="field"><span>Target model</span><select id="tgtModel"></select></label>
-        <label class="field"><span>Stack members</span><input type="number" id="tgtMembers" min="1" value="1" style="width:6rem"></label>
-        <label class="field"><span>New hostname</span><input type="text" id="tgtHostname" style="width:14rem"></label>
-        <button class="btn btn-primary" id="mapBtn">Build mapping</button>
-      </div>
+      <div id="mapWarnings" class="notice" hidden></div>
 
       <div id="mapBody" hidden>
+        <div class="tabs" id="targetTabs" style="margin-top:0.9rem"></div>
         <h3>Switch-wide features</h3>
-        <div class="toggle-row">
+        <div class="row">
+          <label class="field"><span>Hostname</span><input type="text" id="tgtHostnameEdit" style="width:14rem"></label>
+        </div>
+        <div class="toggle-row" style="margin-top:0.6rem">
           <label class="toggle"><input type="checkbox" id="gDhcp"> DHCP snooping</label>
           <label class="field"><span>Snooping VLANs</span><input type="text" id="gDhcpVlans" class="mono" placeholder="e.g. 10,20" style="width:11rem"></label>
           <label class="toggle"><input type="checkbox" id="gIgmp"> IGMP snooping</label>
@@ -100,7 +100,7 @@
             <select id="gStp"><option value="">(vendor default)</option><option value="rapid-pvst">rapid-pvst</option><option value="pvst">pvst</option><option value="rstp">rstp</option><option value="mstp">mstp</option></select>
           </label>
         </div>
-        <div id="mapWarnings" class="notice" hidden style="margin-top:0.9rem"></div>
+        <div id="targetWarnings" class="notice" hidden style="margin-top:0.9rem"></div>
 
         <h3>Port mapping</h3>
         <div class="row" style="margin-bottom:0.6rem; justify-content:space-between">
@@ -120,7 +120,7 @@
         </div>
         <div class="table-wrap"><table class="grid" id="mapTable"></table></div>
         <div class="row" style="margin-top:1rem; justify-content:flex-end">
-          <button class="btn btn-primary" id="generateBtn">Generate configuration</button>
+          <button class="btn btn-primary" id="generateBtn">Generate configuration(s)</button>
         </div>
       </div>
     </section>
@@ -132,9 +132,11 @@
         <div class="row">
           <button class="btn btn-secondary" id="copyBtn">Copy config</button>
           <button class="btn btn-secondary" id="downloadCfgBtn">Download config</button>
+          <button class="btn btn-secondary" id="downloadAllCfgBtn">Download all configs</button>
           <button class="btn btn-primary" id="downloadXlsxBtn">Download as-built (.xlsx)</button>
         </div>
       </div>
+      <div class="tabs" id="outputTabs"></div>
       <div class="split">
         <div>
           <h3 style="margin-top:0">Before — <span id="beforeLabel"></span></h3>
@@ -148,7 +150,7 @@
     </section>
   </main>
 
-  <footer class="site-footer">PS Engineering lab tools · configs are processed on this server and not stored</footer>
+  <footer class="site-footer">PS Engineering lab tools · configs are processed on this server and not stored · <span id="versionTag">loading version…</span></footer>
   <div class="toast" id="toast"></div>
   <script src="js/app.js"></script>
   <dialog class="limits" id="limitsDlg" aria-labelledby="limitsTitle">
@@ -189,6 +191,14 @@
     <ul>
       <li>Port layouts not checked against a datasheet: HPE 5140, Extreme 5420F (Switch Engine), 5420M, 5520-48T-8XE.</li>
       <li>Dell targets are data-center models only (S4148T-ON, S5248F-ON); no OS10 PoE access model yet.</li>
+    </ul>
+
+    <h3>Multi-switch (N-to-M) conversion — new, not yet battle-tested</h3>
+    <ul>
+      <li>A LAG or VLAN interface whose member ports land on more than one target switch is placed on whichever target holds the most of them, not split or duplicated. A mapping note flags this.</li>
+      <li>Only hostname, default gateway, STP mode and domain are checked for conflicts across sources; NTP/DNS/syslog server lists are not merged — the first source's lists are kept silently.</li>
+      <li>"Download all configs" triggers one browser download per target in quick succession (no zip yet).</li>
+      <li>The as-built workbook's Before tab represents every source switch combined, tagged by original switch, not one real device.</li>
     </ul>
   </dialog>
   <script>
