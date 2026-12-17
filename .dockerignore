@@ -1,6 +1,8 @@
 node_modules
-.git
 test
 docs
 sample-as-built
 *.md
+# .git is NOT excluded here: the Dockerfile's gitinfo build stage reads it to
+# stamp /api/version with the built commit. It's only used in that early
+# stage and is never copied into the final image (see Dockerfile).
