@@ -136,7 +136,9 @@ function parse(text) {
   for (const [name, intf] of ports) {
     if (intf.kind === 'lag') continue;
     const u = untagged.has(name) ? untagged.get(name) : (noUntagV1.has(name) ? null : 1);
-    const t = [...(tagged.get(name) || [])].filter((v) => v !== u).sort((a, b) => a - b);
+    let t = [...(tagged.get(name) || [])].filter((v) => v !== u).sort((a, b) => a - b);
+    // A port tagged only for its own voice VLAN is access+voice, not trunk.
+    if (intf.voiceVlan != null) t = t.filter((v) => v !== intf.voiceVlan);
     if (!t.length) { intf.mode = u == null ? 'unknown' : 'access'; intf.accessVlan = u; }
     else { intf.mode = 'trunk'; intf.nativeVlan = u; intf.allowedVlans = t; }
   }

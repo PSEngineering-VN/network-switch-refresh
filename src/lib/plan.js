@@ -6,7 +6,7 @@
 // where it came from.
 const { withReferencedVlans } = require('../model');
 const { getModel, expandPorts } = require('./catalog');
-const { byPosition, digits, carryOver, blankPort } = require('./mapping');
+const { byPosition, digits, carryOver, blankPort, remapLagIds } = require('./mapping');
 
 // Union N sources into one tagged pseudo-SwitchConfig. First source wins on any
 // single-value conflict (hostname, gateway, STP mode, ...); every conflict is
@@ -32,9 +32,10 @@ function mergeSources(named) {
   const interfaces = [];
   for (const { name, config } of named) {
     const lagRename = new Map(); // old id -> new id, this source only
-    for (const i of config.interfaces) {
+    config.interfaces.forEach((i, idx) => {
       const c = JSON.parse(JSON.stringify(i));
       c.sourceSwitch = name;
+      c.sourceIdx = idx; // index within this source's own interface list (see mapping.js)
       if (c.kind === 'lag') {
         const id = c.lag || digits(c.name);
         if (usedLagIds.has(id) && !lagRename.has(id)) {
@@ -48,7 +49,7 @@ function mergeSources(named) {
         c.lag = finalId;
       }
       interfaces.push(c);
-    }
+    });
     // Physical ports that are members of a renamed LAG need the new id too.
     for (const i of interfaces) {
       if (i.sourceSwitch === name && i.kind === 'physical' && i.lag && lagRename.has(i.lag)) i.lag = lagRename.get(i.lag);
@@ -94,11 +95,13 @@ function planConversion(sources, targetSpecs) {
   // identical port numbers from different sources.
   const sourceOrder = new Map(sources.map(({ name }, i) => [name, i]));
   const srcPhys = merged.interfaces
-    .filter((i) => i.kind === 'physical' && i.position)
+    .filter((i) => i.kind === 'physical' && i.position && !i.stackLink)
     .sort((a, b) => sourceOrder.get(a.sourceSwitch) - sourceOrder.get(b.sourceSwitch) || byPosition(a, b));
   const noPos = merged.interfaces.filter((i) => i.kind === 'physical' && !i.position);
   const warningsByTarget = targetSpecs.map(() => []);
   for (const p of noPos) mergeWarnings.push(`Source port ${p.name} (${p.sourceSwitch}) has no physical position; not mapped.`);
+  const stackLinks = merged.interfaces.filter((i) => i.kind === 'physical' && i.stackLink);
+  for (const p of stackLinks) mergeWarnings.push(`${p.name} (${p.sourceSwitch}, ${p.description || 'stack link'}) is a stack-interconnect port; not migrated — use the target's own stacking ports/cables.`);
 
   const assign = new Map(); // slot.name+_t -> src port
   const unmapped = [];
@@ -123,18 +126,23 @@ function planConversion(sources, targetSpecs) {
     unmapped.splice(unmapped.indexOf(p), 1);
     warningsByTarget[slot._t].push(`${p.name} (${p.sourceSwitch}, ${p.uplink ? 'uplink' : 'access'}) placed on ${slot.name} (${slot.uplink ? 'uplink' : 'access'} slot) — review.`);
   }
-  for (const p of unmapped) {
-    const configured = p.description || p.mode !== 'unknown';
-    if (configured) mergeWarnings.push(`No target port left for ${p.name} (${p.sourceSwitch})${p.description ? ` (${p.description})` : ''}. Add a target or a bigger model.`);
+  const unmappedConfigured = unmapped.filter((p) => p.description || p.mode !== 'unknown');
+  if (unmappedConfigured.length) {
+    const names = unmappedConfigured.slice(0, 5).map((p) => `${p.name} (${p.sourceSwitch})`).join(', ');
+    const more = unmappedConfigured.length > 5 ? `, and ${unmappedConfigured.length - 5} more` : '';
+    mergeWarnings.push(`No target port left for ${unmappedConfigured.length} configured source port(s) (${names}${more}). Add a target or a bigger model.`);
   }
 
   const isFgtGateway = (i) => i.kind === 'svi' && (i.extra || []).some((x) => x.startsWith('fortigate-gateway'));
   const gateways = merged.interfaces.filter(isFgtGateway);
 
-  const results = targetSlots.map(({ spec, model, members, slots }) => ({
-    spec, model, members,
-    physical: slots.map((slot) => (assign.has(key(slot)) ? carryOver(assign.get(key(slot)), slot) : blankPort(slot))),
-  }));
+  const results = targetSlots.map(({ spec, model, members, slots }, idx) => {
+    const physical = slots.map((slot) => (assign.has(key(slot)) ? carryOver(assign.get(key(slot)), slot) : blankPort(slot)));
+    if (!physical.some((p) => p.sourceName != null)) {
+      warningsByTarget[idx].push('This target has no source ports mapped to it; every port will ship administratively shut down.');
+    }
+    return { spec, model, members, physical };
+  });
 
   // Port name + source switch -> target index, so a LAG/SVI can be placed with
   // whichever target holds most of the physical ports it touches.
@@ -173,6 +181,7 @@ function planConversion(sources, targetSpecs) {
       vendor: r.model.vendor, os: r.model.os, model: r.model.label, stackMembers: r.members,
       interfaces: [...r.physical, ...byTargetLogical[idx]], unparsed: [],
     });
+    remapLagIds(target.interfaces);
     withReferencedVlans(target);
     return { spec: r.spec, target, warnings: warningsByTarget[idx], unmappedSource: [] };
   });

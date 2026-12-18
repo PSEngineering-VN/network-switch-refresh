@@ -69,3 +69,17 @@ test('overflow beyond every target is reported at the plan level, not silently d
   assert.ok(unmappedSource.length > 0);
   assert.ok(warnings.some((w) => w.includes('No target port left')));
 });
+
+test('a target with no source ports mapped to it warns and ships every port shut down', () => {
+  const { targets } = planConversion(
+    [{ name: 'SRC', config: source('SRC', 4) }],
+    [
+      { hostname: 'T1', modelId: 'cisco-c9300-24p', members: 1 },
+      { hostname: 'T2', modelId: 'cisco-c9300-24p', members: 1 },
+    ],
+  );
+  const t2 = targets[1];
+  assert.ok(t2.warnings.some((w) => w.includes('no source ports mapped')));
+  const phys = t2.target.interfaces.filter((i) => i.kind === 'physical');
+  assert.ok(phys.every((p) => p.enabled === false));
+});

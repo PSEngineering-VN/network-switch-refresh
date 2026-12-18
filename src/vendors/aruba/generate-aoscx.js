@@ -83,6 +83,10 @@ function generate(config, target) {
 
   for (const i of config.interfaces) {
     if (i.kind !== 'physical') continue;
+    if (i.mode === 'unknown' && !i.description && !i.lag) {
+      out.push(`interface ${i.name}`, i.enabled === false ? '    shutdown' : '    no shutdown');
+      continue;
+    }
     out.push(`interface ${i.name}`);
     out.push(i.enabled === false ? '    shutdown' : '    no shutdown');
     if (i.description) out.push(`    description ${i.description}`);

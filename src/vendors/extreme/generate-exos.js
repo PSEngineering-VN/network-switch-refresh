@@ -86,7 +86,8 @@ function generate(config, target) {
   const bpdu = phys.filter((p) => p.bpduGuard).map((p) => p.name);
   if (edge.length) out.push(`configure stpd s0 ports link-type edge ${compressExosPorts(edge)}`);
   if (bpdu.length) out.push(`configure stpd s0 ports bpdu-restrict enable ${compressExosPorts(bpdu)}`);
-  if (g.stpMode) out.push(`configure stpd s0 mode ${g.stpMode === 'rstp' ? 'dot1w' : g.stpMode === 'mstp' ? 'mstp' : 'dot1d'}`);
+  if (g.stpMode === 'pvst' || g.stpMode === 'rapid-pvst') out.push(`# NOTE: source spanning-tree mode "${g.stpMode}" has no EXOS equivalent (per-VLAN STP) - using dot1w (RSTP)`);
+  if (g.stpMode) out.push(`configure stpd s0 mode ${g.stpMode === 'mstp' ? 'mstp' : g.stpMode === 'stp' ? 'dot1d' : 'dot1w'}`);
 
   const voiceGroups = new Map();
   for (const [, i] of entities) if (i.voiceVlan != null) { if (!voiceGroups.has(i.voiceVlan)) voiceGroups.set(i.voiceVlan, []); voiceGroups.get(i.voiceVlan).push(i.name); }

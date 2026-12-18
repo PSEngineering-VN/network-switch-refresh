@@ -2,11 +2,13 @@
 
 const $ = (id) => document.getElementById(id);
 let srcSeq = 0, tgtSeq = 0;
+const sampleLoadTokens = {}; // src id -> latest sample-load request token, to discard stale in-flight responses
 const state = {
   catalog: null,
   sources: [], // { id, name, raw, detection, config }
   targets: [], // { id, hostname, vendor, modelId, members }
   plan: null,  // { merged, targets: [{spec, target, warnings, unmappedSource}], warnings, unmappedSource }
+  planStale: false, // true once sources/targets change after a plan has been built
   activeTarget: 0,
   activeReview: 0,
   selected: new Set(),
@@ -56,12 +58,12 @@ async function api(path, body) {
   return res;
 }
 
-function toast(msg) {
+function toast(msg, duration = 3600) {
   const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+  toast.t = setTimeout(() => t.classList.remove('show'), duration);
 }
 
 function setStep(n) {
@@ -72,9 +74,42 @@ function setStep(n) {
   });
 }
 
+// Step pills double as back-navigation once a later step has been reached.
+const STEP_PANELS = { 1: 'p-import', 2: 'p-review', 3: 'p-map', 4: 'p-output' };
+$('stepper').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-step]');
+  if (!li || !(li.classList.contains('done') || li.classList.contains('active'))) return;
+  const n = +li.dataset.step;
+  const panel = $(STEP_PANELS[n]);
+  if (!panel || panel.hidden) return;
+  setStep(n);
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+// Once a plan has been built, any further source/target edit invalidates it:
+// the mapping/output panels are stale until "Build mapping" runs again.
+function markPlanStale() {
+  if (!state.plan || state.planStale) return;
+  state.planStale = true;
+  updateStaleBanners();
+}
+function updateStaleBanners() {
+  $('mapStale').hidden = !state.planStale;
+  $('outputStale').hidden = !state.planStale;
+  $('generateBtn').disabled = state.planStale;
+}
+
 function busy(btn, on, label) {
-  if (on) { btn.dataset.label = btn.textContent; btn.innerHTML = `<span class="spinner"></span> ${esc(label)}`; btn.disabled = true; }
-  else { btn.textContent = btn.dataset.label; btn.disabled = false; }
+  if (on) {
+    btn.dataset.label = btn.textContent;
+    btn.style.minWidth = `${btn.offsetWidth}px`; // hold the button's own width so the row doesn't reflow
+    btn.innerHTML = `<span class="spinner"></span> ${esc(label)}`;
+    btn.disabled = true;
+  } else {
+    btn.textContent = btn.dataset.label;
+    btn.disabled = false;
+    btn.style.minWidth = '';
+  }
 }
 
 function highlight(text) {
@@ -120,10 +155,12 @@ const modelOptions = (vendor, selected) => state.catalog.models.filter((m) => m.
 // ---------- step 1: import (N sources) ----------
 function addSource() {
   state.sources.push({ id: ++srcSeq, name: `Switch ${state.sources.length + 1}`, raw: '', detection: null, config: null, vendorOverride: '' });
+  markPlanStale();
   renderSources();
 }
 function removeSource(id) {
   state.sources = state.sources.filter((s) => s.id !== id);
+  markPlanStale();
   if (!state.sources.length) addSource(); else renderSources();
 }
 
@@ -147,7 +184,7 @@ function renderSources() {
             <input type="file" class="src-file" data-id="${s.id}" accept=".txt,.cfg,.conf,.log,.csv,.json,text/plain,text/csv,application/json">
           </label>
           <label class="field"><span>Vendor</span>
-            <select class="src-vendor" data-id="${s.id}"><option value="">Auto-detect</option>${vendorOptions()}</select>
+            <select class="src-vendor" data-id="${s.id}"><option value="">Auto-detect</option>${s.vendorOverride ? vendorOptions().replace(`value="${esc(s.vendorOverride)}"`, `value="${esc(s.vendorOverride)}" selected`) : vendorOptions()}</select>
           </label>
         </div>
         <button type="button" class="btn btn-secondary src-split" data-id="${s.id}" title="If this paste actually contains more than one switch's config, split it into separate source cards.">Detect multiple switches in this paste</button>
@@ -176,6 +213,7 @@ $('sourcesList').addEventListener('click', async (e) => {
       const idx = state.sources.findIndex((s) => s.id === id);
       const replacement = chunks.map((c, i) => ({ id: ++srcSeq, name: c.name || `Switch ${idx + i + 1}`, raw: c.text, detection: null, config: null, vendorOverride: '' }));
       state.sources.splice(idx, 1, ...replacement);
+      markPlanStale();
       renderSources();
       toast(`Split into ${chunks.length} switches.`);
     } catch (err) {
@@ -193,6 +231,7 @@ $('sourcesList').addEventListener('click', async (e) => {
   const s = state.sources.find((x) => x.id === id);
   const raw = document.querySelector(`.src-raw[data-id="${id}"]`).value;
   const vendorOverride = document.querySelector(`.src-vendor[data-id="${id}"]`).value;
+  s.vendorOverride = vendorOverride;
   const errBox = document.querySelector(`.src-error[data-id="${id}"]`);
   errBox.hidden = true;
   if (!raw.trim()) { errBox.textContent = 'Paste or upload a configuration first.'; errBox.hidden = false; return; }
@@ -202,8 +241,12 @@ $('sourcesList').addEventListener('click', async (e) => {
     s.raw = raw;
     s.detection = data.detection;
     s.config = data.config;
+    markPlanStale();
     renderSources();
-    toast(`${s.name}: ${VENDOR_LABEL[s.config.vendor] || s.config.vendor} detected`);
+    const pct = Math.round((data.detection?.score || 0) * 100);
+    const portCount = (data.config.interfaces || []).filter((i) => i.kind === 'physical').length;
+    if (pct === 0 || portCount === 0) toast(`${s.name}: this vendor doesn't match the pasted config (0% confidence / 0 ports).`);
+    else toast(`${s.name}: ${VENDOR_LABEL[s.config.vendor] || s.config.vendor} detected`);
   } catch (err) {
     errBox.textContent = err.message;
     errBox.hidden = false;
@@ -216,12 +259,15 @@ $('sourcesList').addEventListener('change', (e) => {
   const id = +e.target.dataset.id;
   if (!id) return;
   const s = state.sources.find((x) => x.id === id);
-  if (e.target.classList.contains('src-name')) s.name = e.target.value.trim() || s.name;
+  if (e.target.classList.contains('src-name')) { s.name = e.target.value.trim() || s.name; markPlanStale(); }
   else if (e.target.classList.contains('src-sample')) {
     if (!e.target.value) return;
+    const token = (sampleLoadTokens[id] = (sampleLoadTokens[id] || 0) + 1);
     api(`/api/samples/${encodeURIComponent(e.target.value)}`).then((r) => r.text()).then((text) => {
+      if (sampleLoadTokens[id] !== token) return; // a newer sample load superseded this one
       s.raw = text;
       document.querySelector(`.src-raw[data-id="${id}"]`).value = text;
+      markPlanStale();
     });
   }
 });
@@ -229,7 +275,15 @@ $('sourcesList').addEventListener('change', (e) => {
 $('sourcesList').addEventListener('input', (e) => {
   if (e.target.classList.contains('src-raw')) {
     const id = +e.target.dataset.id;
-    state.sources.find((x) => x.id === id).raw = e.target.value;
+    const s = state.sources.find((x) => x.id === id);
+    s.raw = e.target.value;
+    if (s.detection || s.config) {
+      s.detection = null;
+      s.config = null;
+      const pill = document.querySelector(`.source-card[data-id="${id}"] .pill`);
+      if (pill) { pill.textContent = 'Not analyzed (stale — re-analyze)'; pill.className = 'pill'; }
+    }
+    markPlanStale();
   }
 });
 
@@ -239,6 +293,7 @@ function readFileInto(id, file) {
   r.onload = () => {
     state.sources.find((x) => x.id === id).raw = r.result;
     document.querySelector(`.src-raw[data-id="${id}"]`).value = r.result;
+    markPlanStale();
     toast(`Loaded ${file.name}`);
   };
   r.readAsText(file);
@@ -272,7 +327,7 @@ function renderReview() {
     card('Hostname', s.config.hostname || '—', true),
     card('Stack members', s.config.stackMembers),
     card('Ports (configured / total)', `${phys.filter(isConfigured).length} / ${phys.length}`),
-    card('Trunks · LAGs', `${phys.filter((p) => p.mode === 'trunk').length} · ${s.config.interfaces.filter((i) => i.kind === 'lag').length}`),
+    card('Trunks · LAGs', `${phys.filter((p) => p.mode === 'trunk').length} · ${new Set([...phys.filter((p) => p.lag).map((p) => String(p.lag)), ...s.config.interfaces.filter((i) => i.kind === 'lag').map((i) => String(i.lag ?? i.name))]).size}`),
     card('VLANs · SVIs', `${s.config.vlans.length} · ${s.config.interfaces.filter((i) => i.kind === 'svi').length}`),
   ].join('');
 
@@ -284,7 +339,8 @@ function renderReview() {
   $('vlanChips').innerHTML = s.config.vlans.map((v) => `<span class="chip"><b>${v.id}</b>${esc(v.name || '')}${svi.get(v.id) ? ` · ${esc(svi.get(v.id))}` : ''}</span>`).join('') || '<span class="hint">None defined.</span>';
 
   const g = s.config.global, chip = (k, v) => `<span class="chip"><b>${esc(k)}</b>${esc(v)}</span>`;
-  const snoop = (x) => (x?.enabled ? `on${x.vlans?.length ? ` (VLAN ${formatVlanList(x.vlans)})` : ''}` : 'off');
+  const notCaptured = s.config.vendor === 'meraki';
+  const snoop = (x) => (x?.enabled ? `on${x.vlans?.length ? ` (VLAN ${formatVlanList(x.vlans)})` : ''}` : notCaptured ? 'not captured in source' : 'off');
   $('globalChips').innerHTML = [
     chip('DHCP snooping', snoop(g.dhcpSnooping)), chip('IGMP snooping', snoop(g.igmpSnooping)),
     g.stpMode && chip('STP', g.stpMode), g.defaultGateway && chip('Gateway', g.defaultGateway),
@@ -310,7 +366,9 @@ function renderSourceTable() {
   const config = state.sources[state.activeReview].config;
   const phys = config.interfaces.filter((i) => i.kind !== 'svi');
   const rows = phys.filter((p) => !only || p.kind !== 'physical' || isConfigured(p));
-  $('srcPortCount').textContent = `${rows.length} shown`;
+  const physTotal = phys.filter((p) => p.kind === 'physical').length;
+  const physShown = rows.filter((p) => p.kind === 'physical').length;
+  $('srcPortCount').textContent = `${physShown} of ${physTotal} ports shown`;
   const yes = (b) => (b ? '✓' : '');
   $('srcTable').innerHTML = `<thead><tr><th>Interface</th><th>Description</th><th>Mode</th><th>VLANs</th><th>LAG</th><th>Speed</th><th>Duplex</th><th>DHCP trust</th><th>IGMP</th><th>Edge</th><th>BPDU guard</th><th>PoE</th><th>State</th></tr></thead><tbody>${
     rows.map((p) => `<tr class="${p.uplink ? 'uplink' : ''}"><td class="mono">${esc(p.kind === 'lag' ? `LAG ${p.lag || p.name}` : p.name)}</td><td>${esc(p.description)}</td><td>${esc(p.mode === 'unknown' ? '' : p.mode)}</td><td class="mono">${esc(vlanCell(p))}</td><td>${esc(p.kind === 'lag' ? p.lagMode || '' : p.lag ? `LAG ${p.lag}` : '')}</td><td>${esc(p.speed || 'auto')}</td><td>${esc(p.duplex || 'auto')}</td><td class="center">${yes(p.dhcpSnoopingTrust)}</td><td class="center">${yes(p.igmpSnooping)}</td><td class="center">${yes(p.edgePort)}</td><td class="center">${yes(p.bpduGuard)}</td><td>${p.poe === false ? 'off' : ''}</td><td>${p.enabled === false ? '<span class="pill bad">shutdown</span>' : ''}</td></tr>`).join('')
@@ -321,18 +379,20 @@ $('srcConfiguredOnly').addEventListener('change', renderSourceTable);
 // ---------- step 3a: targets (M targets) ----------
 function addTarget() {
   const v = state.catalog.vendors[0]?.id;
-  state.targets.push({ id: ++tgtSeq, hostname: `switch-${state.targets.length + 1}`, vendor: v, modelId: state.catalog.models.find((m) => m.vendor === v)?.id, members: 1 });
+  state.targets.push({ id: ++tgtSeq, hostname: '', vendor: v, modelId: state.catalog.models.find((m) => m.vendor === v)?.id, members: 1 });
+  markPlanStale();
   renderTargets();
 }
 function removeTarget(id) {
   state.targets = state.targets.filter((t) => t.id !== id);
+  markPlanStale();
   if (!state.targets.length) addTarget(); else renderTargets();
 }
 function renderTargets() {
-  $('targetsList').innerHTML = state.targets.map((t) => {
+  $('targetsList').innerHTML = state.targets.map((t, idx) => {
     const model = state.catalog.models.find((m) => m.id === t.modelId);
     return `<div class="target-row" data-id="${t.id}">
-      <label class="field"><span>Hostname</span><input class="tgt-hostname" data-id="${t.id}" value="${esc(t.hostname)}"></label>
+      <label class="field"><span>Hostname</span><input class="tgt-hostname" data-id="${t.id}" value="${esc(t.hostname)}" placeholder="switch-${idx + 1} (auto)"></label>
       <label class="field"><span>Vendor</span><select class="tgt-vendor" data-id="${t.id}">${vendorOptions().replace(`value="${esc(t.vendor)}"`, `value="${esc(t.vendor)}" selected`)}</select></label>
       <label class="field"><span>Model</span><select class="tgt-model" data-id="${t.id}">${modelOptions(t.vendor, t.modelId)}</select></label>
       <label class="field"><span>Stack members</span><input type="number" class="tgt-members" data-id="${t.id}" min="1" max="${model?.maxMembers || 1}" value="${t.members}" ${model?.maxMembers === 1 ? 'disabled' : ''} style="width:5rem"></label>
@@ -360,11 +420,13 @@ $('targetsList').addEventListener('change', (e) => {
   } else if (e.target.classList.contains('tgt-members')) {
     t.members = +e.target.value || 1;
   }
+  markPlanStale();
 });
 $('targetsList').addEventListener('input', (e) => {
   if (e.target.classList.contains('tgt-hostname')) {
     const id = +e.target.dataset.id;
     state.targets.find((x) => x.id === id).hostname = e.target.value;
+    markPlanStale();
   }
 });
 
@@ -376,6 +438,8 @@ $('mapBtn').addEventListener('click', async () => {
     const sources = state.sources.map((s) => ({ name: s.name, config: s.config }));
     const targets = state.targets.map((t) => ({ hostname: t.hostname, modelId: t.modelId, members: t.members }));
     state.plan = await (await api('/api/plan', { sources, targets })).json();
+    state.planStale = false;
+    updateStaleBanners();
     state.activeTarget = 0;
     state.selected.clear();
     state.generated = {};
@@ -397,7 +461,7 @@ $('mapBtn').addEventListener('click', async () => {
 
 function renderTargetTabs() {
   $('targetTabs').innerHTML = state.plan.targets.map((t, i) =>
-    `<button type="button" class="tab${i === state.activeTarget ? ' active' : ''}" data-target-tab="${i}">${esc(t.spec.hostname)}</button>`).join('');
+    `<button type="button" class="tab${i === state.activeTarget ? ' active' : ''}" data-target-tab="${i}">${esc(t.target.hostname)}</button>`).join('');
 }
 $('targetTabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-target-tab]');
@@ -433,16 +497,28 @@ function renderTargetScopedWarnings() {
 }
 
 // Every physical port across every source, labeled by switch, for the reassignment dropdown.
-function srcOptions(current) {
+// Keyed by index within the source's interface list (not by name): stack-member
+// parsers don't always prefix the member into the port name, so two interfaces
+// can share a name and a name-based key would collide.
+// Built once per renderMapTable() call (not once per row — the port list is
+// the same for every row, only which option is "selected" differs) to keep
+// the mapping page's generated HTML from growing with target-port-count ×
+// source-port-count.
+function buildSrcOptionsBase() {
   const opts = [];
   for (const s of state.sources) {
-    for (const i of s.config.interfaces) {
-      if (i.kind !== 'physical') continue;
-      const key = `${s.name}|${i.name}`;
-      opts.push(`<option value="${esc(key)}"${key === current ? ' selected' : ''}>${esc(s.name)} / ${esc(i.name)}${i.description ? ` — ${esc(i.description.slice(0, 16))}` : ''}</option>`);
-    }
+    s.config.interfaces.forEach((i, idx) => {
+      if (i.kind !== 'physical') return;
+      const key = `${s.name}|${idx}`;
+      opts.push(`<option value="${esc(key)}">${esc(s.name)} / ${esc(i.name)}${i.description ? ` — ${esc(i.description.slice(0, 16))}` : ''}</option>`);
+    });
   }
   return `<option value="">— unused —</option>${opts.join('')}`;
+}
+function srcOptions(base, current) {
+  if (!current) return base;
+  const needle = `value="${esc(current)}">`;
+  return base.replace(needle, `value="${esc(current)}" selected>`);
 }
 
 function renderMapTable() {
@@ -451,14 +527,15 @@ function renderMapTable() {
   const ifs = activeTarget().interfaces;
   let shown = 0;
   const cb = (i, f, v) => `<input type="checkbox" data-i="${i}" data-f="${f}"${v ? ' checked' : ''}>`;
+  const srcOptionsBase = buildSrcOptionsBase();
   const body = ifs.map((p, i) => {
     if (p.kind !== 'physical' || (only && !isConfigured(p))) return '';
     shown++;
     const m = p.mode;
-    const current = p.sourceName != null ? `${p.sourceSwitch}|${p.sourceName}` : '';
+    const current = p.sourceName != null ? `${p.sourceSwitch}|${p.sourceIdx}` : '';
     return `<tr class="${p.uplink ? 'uplink' : ''}${m === 'unknown' ? ' unused' : ''}">
       <td class="center"><input type="checkbox" data-sel="${esc(p.name)}"${state.selected.has(p.name) ? ' checked' : ''}></td>
-      <td><select class="src" data-i="${i}" data-f="sourceName">${srcOptions(current)}</select></td>
+      <td><select class="src" data-i="${i}" data-f="sourceName">${srcOptions(srcOptionsBase, current)}</select></td>
       <td class="tgt">${esc(p.name)}</td>
       <td><input class="w-md" data-i="${i}" data-f="description" value="${esc(p.description)}"></td>
       <td><select data-i="${i}" data-f="mode">${['access', 'trunk', 'routed', 'unknown'].map((x) => `<option value="${x}"${x === m ? ' selected' : ''}>${x === 'unknown' ? 'unused' : x}</option>`).join('')}</select></td>
@@ -487,20 +564,21 @@ function renderMapTable() {
 }
 $('mapConfiguredOnly').addEventListener('change', renderMapTable);
 
-function findSourcePort(switchName, portName) {
+function findSourcePort(switchName, idx) {
   const s = state.sources.find((x) => x.name === switchName);
-  return s?.config.interfaces.find((i) => i.kind === 'physical' && i.name === portName) || null;
+  const i = s?.config.interfaces[idx];
+  return i && i.kind === 'physical' ? i : null;
 }
 
 // Move a source port's settings onto a target slot (swapping with whatever row held it).
-function fromSource(switchName, portName, slot) {
+function fromSource(switchName, idx, slot) {
   const blank = {
     kind: 'physical', description: '', enabled: true, mode: 'unknown', accessVlan: null, nativeVlan: null, voiceVlan: null,
     allowedVlans: [], lag: null, lagMode: null, speed: null, duplex: null, dhcpSnoopingTrust: false, igmpSnooping: true,
     edgePort: false, bpduGuard: false, poe: null, ipAddress: null, extra: [],
   };
-  const src = portName ? findSourcePort(switchName, portName) : null;
-  return { ...(src ? clone(src) : blank), name: slot.name, position: slot.position, uplink: slot.uplink, sourceName: portName || null, sourceSwitch: portName ? switchName : null };
+  const src = idx != null ? findSourcePort(switchName, idx) : null;
+  return { ...(src ? clone(src) : blank), name: slot.name, position: slot.position, uplink: slot.uplink, sourceName: src?.name || null, sourceSwitch: src ? switchName : null, sourceIdx: src ? idx : null };
 }
 
 $('mapTable').addEventListener('change', (e) => {
@@ -511,13 +589,14 @@ $('mapTable').addEventListener('change', (e) => {
   const ifs = activeTarget().interfaces, row = ifs[i];
 
   if (f === 'sourceName') {
-    const [switchName, portName] = el.value ? el.value.split('|') : [null, null];
-    const prevKey = row.sourceName != null ? `${row.sourceSwitch}|${row.sourceName}` : '';
-    const other = el.value ? ifs.findIndex((p, j) => j !== i && p.kind === 'physical' && p.sourceName != null && `${p.sourceSwitch}|${p.sourceName}` === el.value) : -1;
-    ifs[i] = fromSource(switchName, portName, row);
+    const [switchName, idxStr] = el.value ? el.value.split('|') : [null, null];
+    const srcIdx = idxStr != null ? +idxStr : null;
+    const prevKey = row.sourceName != null ? `${row.sourceSwitch}|${row.sourceIdx}` : '';
+    const other = el.value ? ifs.findIndex((p, j) => j !== i && p.kind === 'physical' && p.sourceName != null && `${p.sourceSwitch}|${p.sourceIdx}` === el.value) : -1;
+    ifs[i] = fromSource(switchName, srcIdx, row);
     if (other >= 0) {
-      const [pSwitch, pPort] = prevKey ? prevKey.split('|') : [null, null];
-      ifs[other] = fromSource(pSwitch, pPort, ifs[other]);
+      const [pSwitch, pIdxStr] = prevKey ? prevKey.split('|') : [null, null];
+      ifs[other] = fromSource(pSwitch, pIdxStr != null ? +pIdxStr : null, ifs[other]);
     }
     renderMapTable();
     return;
@@ -544,7 +623,7 @@ function syncLags() {
   for (const id of ids) {
     if (!ifs.some((p) => p.kind === 'lag' && String(p.lag) === id)) {
       const member = ifs.find((p) => p.kind === 'physical' && String(p.lag) === id);
-      ifs.push({ ...clone(member), kind: 'lag', name: id, lag: id, position: null, uplink: false, description: member.description, lagMode: member.lagMode || 'active', sourceName: null, sourceSwitch: null });
+      ifs.push({ ...clone(member), kind: 'lag', name: id, lag: id, position: null, uplink: false, description: member.description, lagMode: member.lagMode || 'active', sourceName: null, sourceSwitch: null, sourceIdx: null });
     }
   }
 }
@@ -592,13 +671,20 @@ $('generateBtn').addEventListener('click', async () => {
 
 function renderOutput() {
   $('outputTabs').innerHTML = state.plan.targets.map((t, i) =>
-    `<button type="button" class="tab${i === state.activeTarget ? ' active' : ''}" data-output-tab="${i}">${esc(t.spec.hostname)}</button>`).join('');
+    `<button type="button" class="tab${i === state.activeTarget ? ' active' : ''}" data-output-tab="${i}">${esc(t.target.hostname)}</button>`).join('');
   const t = state.plan.targets[state.activeTarget];
   const model = state.catalog.models.find((m) => m.id === t.spec.modelId);
-  $('beforeLabel').textContent = state.sources.map((s) => `${VENDOR_LABEL[s.config.vendor]} ${s.config.model || s.config.os} (${s.name})`).join(' + ');
-  $('afterLabel').textContent = `${model.label} (${t.spec.hostname})`;
+  $('beforeLabel').textContent = state.sources.map((s) => {
+    const vendorLabel = VENDOR_LABEL[s.config.vendor];
+    const modelStr = s.config.model || s.config.os;
+    const label = modelStr.toLowerCase().includes(vendorLabel.toLowerCase()) ? modelStr : `${vendorLabel} ${modelStr}`;
+    return `${label} (${s.name})`;
+  }).join(' + ');
+  $('afterLabel').textContent = `${model.label} (${t.target.hostname})`;
   $('beforeCode').innerHTML = highlight(state.sources.map((s) => `! ---- ${s.name} ----\n${s.raw}`).join('\n\n'));
   $('afterCode').innerHTML = highlight(state.generated[state.activeTarget]?.text || '');
+  $('beforeCode').scrollTop = 0;
+  $('afterCode').scrollTop = 0;
 }
 $('outputTabs').addEventListener('click', (e) => {
   const t = e.target.closest('[data-output-tab]');
@@ -607,19 +693,32 @@ $('outputTabs').addEventListener('click', (e) => {
   renderOutput();
 });
 
-$('copyBtn').addEventListener('click', async () => {
+// Briefly swap a button's label to confirm the click did something.
+function flashLabel(btn, label) {
+  const original = btn.textContent;
+  btn.textContent = label;
+  clearTimeout(btn._flashT);
+  btn._flashT = setTimeout(() => { btn.textContent = original; }, 1400);
+}
+
+$('copyBtn').addEventListener('click', async (e) => {
   await navigator.clipboard.writeText(state.generated[state.activeTarget].text);
+  flashLabel(e.currentTarget, 'Copied!');
   toast('Config copied');
 });
-$('downloadCfgBtn').addEventListener('click', () => {
+$('downloadCfgBtn').addEventListener('click', (e) => {
   const g = state.generated[state.activeTarget];
   download(new Blob([g.text], { type: 'text/plain' }), g.filename);
+  flashLabel(e.currentTarget, 'Downloaded!');
+  toast(`Downloaded ${g.filename}`);
 });
-$('downloadAllCfgBtn').addEventListener('click', () => {
+$('downloadAllCfgBtn').addEventListener('click', (e) => {
   state.plan.targets.forEach((_, idx) => {
     const g = state.generated[idx];
     if (g) setTimeout(() => download(new Blob([g.text], { type: 'text/plain' }), g.filename), idx * 150);
   });
+  flashLabel(e.currentTarget, 'Downloaded!');
+  toast(`Downloaded ${state.plan.targets.length} config(s)`);
 });
 $('downloadXlsxBtn').addEventListener('click', async () => {
   const btn = $('downloadXlsxBtn');
@@ -630,6 +729,7 @@ $('downloadXlsxBtn').addEventListener('click', async () => {
     const res = await api('/api/export/xlsx', { source: state.plan.merged, target: t.target, warnings: t.warnings });
     const name = (res.headers.get('Content-Disposition') || '').match(/filename="(.+)"/)?.[1] || 'as-built.xlsx';
     download(await res.blob(), name);
+    toast(`Downloaded ${name}`);
   } catch (err) {
     console.error(err);
     toast(err.message);

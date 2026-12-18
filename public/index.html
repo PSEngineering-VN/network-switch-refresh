@@ -84,6 +84,7 @@
         <p class="hint">Settings carry over port-for-port. Edit any cell, or reassign a source switch/port to move its config to this target.</p>
       </div>
       <div id="mapWarnings" class="notice" hidden></div>
+      <div id="mapStale" class="notice" hidden><strong>Sources or targets changed since this mapping was built.</strong> Rebuild mapping to pick up the changes.</div>
 
       <div id="mapBody" hidden>
         <div class="tabs" id="targetTabs" style="margin-top:0.9rem"></div>
@@ -136,6 +137,7 @@
           <button class="btn btn-primary" id="downloadXlsxBtn">Download as-built (.xlsx)</button>
         </div>
       </div>
+      <div id="outputStale" class="notice" hidden><strong>Sources or targets changed since this output was generated.</strong> Rebuild mapping and re-generate to pick up the changes.</div>
       <div class="tabs" id="outputTabs"></div>
       <div class="split">
         <div>

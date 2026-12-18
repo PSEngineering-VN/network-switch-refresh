@@ -73,6 +73,10 @@ function parse(text) {
     iface.position = { member, module: portInfo.module || 0, port: portInfo.port ?? 0 };
     iface.uplink = !!portInfo.uplink;
     iface.description = get('name');
+    // Physical stack-interconnect ports (named by convention, e.g. "stack-link-a")
+    // aren't data ports to migrate — the new hardware has its own dedicated
+    // stacking cabling/ports, so exclude them from normal port mapping.
+    iface.stackLink = /stack.?link/i.test(iface.description);
     iface.enabled = !falsy(get('enabled')); // default true unless explicitly disabled
 
     const poeRaw = get('poe');

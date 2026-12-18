@@ -91,7 +91,11 @@ function parseMist(text) {
   cfg.global.ntp = obj.ntp_servers || [];
   cfg.global.dns = obj.dns_servers || [];
 
-  for (const cmd of obj.additional_config_cmds || []) cfg.unparsed.push(cmd);
+  for (const cmd of obj.additional_config_cmds || []) {
+    const m = String(cmd).match(/syslog host (\S+)/);
+    if (m) cfg.global.syslog.push(m[1]);
+    cfg.unparsed.push(cmd);
+  }
 
   return cfg;
 }

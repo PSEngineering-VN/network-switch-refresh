@@ -41,9 +41,9 @@ function l2Lines(i, { isLag }) {
     if (i.accessVlan != null) out.push(` switchport access vlan ${i.accessVlan}`);
     if (i.voiceVlan != null) out.push(` switchport voice vlan ${i.voiceVlan}`);
   } else if (i.mode === 'trunk') {
+    out.push(' switchport mode trunk');
     if (i.nativeVlan != null && i.nativeVlan !== 1) out.push(` switchport trunk native vlan ${i.nativeVlan}`);
     out.push(...allowedLines(i.allowedVlans));
-    out.push(' switchport mode trunk');
     if (i.voiceVlan != null) out.push(` switchport voice vlan ${i.voiceVlan}`);
   }
   if (!isLag && i.lag != null) {

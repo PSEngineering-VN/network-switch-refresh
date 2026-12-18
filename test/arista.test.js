@@ -98,7 +98,7 @@ test('generate: EOS syntax and round trip', () => {
   const c = arista.parse(sample(SAMPLE));
   const model = getModel('arista-7050tx3-48c8');
   const out = arista.generate(c, { model, members: 1 });
-  assert.match(out, /^interface Port-Channel20\n {3}description esx-01\n {3}switchport trunk native vlan 10\n/m);
+  assert.match(out, /^interface Port-Channel20\n {3}description esx-01\n {3}switchport mode trunk\n {3}switchport trunk native vlan 10\n/m);
   assert.match(out, /^interface Ethernet3\n[\s\S]*?^ {3}speed forced 100full$/m);
   assert.match(out, /^ip route 0\.0\.0\.0\/0 10\.20\.0\.1$/m);
   assert.match(out, /^clock timezone America\/New_York$/m);

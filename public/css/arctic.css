@@ -59,8 +59,8 @@ body {
   border-radius: 999px;
   border: 1px solid var(--arctic-border);
 }
-.stepper li.done { color: var(--arctic-accent); border-color: var(--arctic-accent); }
-.stepper li.active { background: var(--arctic-primary); color: var(--arctic-bg); border-color: var(--arctic-primary); font-weight: 600; }
+.stepper li.done { color: var(--arctic-accent); border-color: var(--arctic-accent); cursor: pointer; }
+.stepper li.active { background: var(--arctic-primary); color: var(--arctic-bg); border-color: var(--arctic-primary); font-weight: 600; cursor: pointer; }
 
 main { max-width: 1440px; margin: 0 auto; padding: 1.5rem 2rem 4rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 main > *, .split > * { min-width: 0; }
@@ -199,7 +199,9 @@ pre.code {
 pre.code .c { color: var(--arctic-muted); }
 pre.code .kw { color: var(--arctic-primary); }
 
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.split h3 { display: flex; gap: 0.3rem; align-items: baseline; min-height: 1.3em; }
+.split h3 span { overflow-wrap: anywhere; }
 @media (max-width: 1000px) { .split { grid-template-columns: 1fr; } .stepper { display: none; } }
 
 .toggle-row { display: flex; gap: 1.25rem; flex-wrap: wrap; align-items: center; }
@@ -255,7 +257,11 @@ dialog.limits {
   border: 1px solid var(--arctic-border); border-radius: var(--radius); padding: 1.25rem 1.5rem;
 }
 dialog.limits::backdrop { background: rgba(5, 10, 18, 0.7); }
-.limits-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.limits-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  position: sticky; top: -1.25rem; z-index: 1; margin: -1.25rem -1.5rem 0; padding: 1.25rem 1.5rem 0.75rem;
+  background: var(--arctic-surface);
+}
 .limits-head h2 { margin: 0; font-size: 1.1rem; }
 dialog.limits h3 { margin: 1.1rem 0 0.4rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--arctic-primary); }
 dialog.limits ul { margin: 0; padding-left: 1.2rem; }

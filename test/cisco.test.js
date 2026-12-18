@@ -196,7 +196,7 @@ test('generate: lag/svi from mapping layer conventions and unknown ports', () =>
   const off = Object.assign(emptyInterface('GigabitEthernet1/0/10'), { enabled: false });
   c.interfaces.push(lag, svi, unk, off);
   const out = cisco.generate(c, { model: getModel('cisco-c9300-48p'), members: 1 });
-  assert.match(out, /interface Port-channel3\n switchport trunk allowed vlan 10,20\n switchport mode trunk/);
+  assert.match(out, /interface Port-channel3\n switchport mode trunk\n switchport trunk allowed vlan 10,20/);
   assert.match(out, /interface Vlan10\n ip address 10\.1\.1\.2 255\.255\.255\.0/);
   assert.ok(!/GigabitEthernet1\/0\/9\b/.test(out));
   assert.match(out, /interface GigabitEthernet1\/0\/10\n shutdown/);

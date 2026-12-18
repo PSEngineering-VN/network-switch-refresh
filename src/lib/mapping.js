@@ -20,11 +20,41 @@ function carryOver(src, slot) {
   port.speed = Number.isFinite(s) && s <= Number(slot.speed) ? src.speed : null;
   if (slot.poe === false) port.poe = null;
   port.sourceName = src.name;
+  port.sourceIdx = src.sourceIdx ?? null;
   return port;
 }
 
 function blankPort(slot) {
-  return { ...emptyInterface(slot.name), position: slot.position, uplink: slot.uplink, sourceName: null };
+  return { ...emptyInterface(slot.name), enabled: false, position: slot.position, uplink: slot.uplink, sourceName: null };
+}
+
+// Some vendors (e.g. Juniper ae0) number their first LAG from 0; Arista/Cisco/etc.
+// require LAG IDs >= 1. Renumber any LAG id of "0" to the lowest free positive
+// id, consistently across the logical LAG interface and the physical ports
+// that reference it via `.lag`.
+function remapLagIds(interfaces) {
+  const used = new Set(interfaces.filter((i) => i.kind === 'lag').map((i) => String(i.lag ?? digits(i.name))));
+  const rename = new Map();
+  for (const i of interfaces) {
+    if (i.kind !== 'lag') continue;
+    const id = String(i.lag ?? digits(i.name));
+    if (id === '0' && !rename.has(id)) {
+      let n = 1;
+      while (used.has(String(n))) n++;
+      rename.set(id, String(n));
+      used.add(String(n));
+    }
+  }
+  if (!rename.size) return interfaces;
+  for (const i of interfaces) {
+    if (i.kind === 'lag') {
+      const id = String(i.lag ?? digits(i.name));
+      if (rename.has(id)) { i.lag = rename.get(id); i.name = i.lag; }
+    } else if (i.kind === 'physical' && i.lag != null && rename.has(String(i.lag))) {
+      i.lag = rename.get(String(i.lag));
+    }
+  }
+  return interfaces;
 }
 
 /**
@@ -38,9 +68,15 @@ function mapConfig(source, targetModelId, members = 1) {
   const slots = expandPorts(targetModelId, members);
   const warnings = [];
 
-  const srcPhys = source.interfaces.filter((i) => i.kind === 'physical' && i.position).sort(byPosition);
+  // Index within the source's own interface list, kept on the port so the UI can
+  // key a reassignment dropdown uniquely even when two interfaces share a name
+  // (e.g. unprefixed stack-member ports).
+  source.interfaces.forEach((i, idx) => { i.sourceIdx = idx; });
+  const srcPhys = source.interfaces.filter((i) => i.kind === 'physical' && i.position && !i.stackLink).sort(byPosition);
   const noPos = source.interfaces.filter((i) => i.kind === 'physical' && !i.position);
   for (const p of noPos) warnings.push(`Source port ${p.name} has no physical position; not mapped.`);
+  const stackLinks = source.interfaces.filter((i) => i.kind === 'physical' && i.stackLink);
+  for (const p of stackLinks) warnings.push(`${p.name} (${p.description || 'stack link'}) is a stack-interconnect port; not migrated — use the target's own stacking ports/cables.`);
 
   const assign = new Map();
   const unmapped = [];
@@ -67,12 +103,17 @@ function mapConfig(source, targetModelId, members = 1) {
     unmapped.splice(unmapped.indexOf(p), 1);
     warnings.push(`${p.name} (${p.uplink ? 'uplink' : 'access'}) placed on ${slot.name} (${slot.uplink ? 'uplink' : 'access'} slot) — review.`);
   }
-  for (const p of unmapped) {
-    const configured = p.description || p.mode !== 'unknown';
-    if (configured) warnings.push(`No target port left for ${p.name}${p.description ? ` (${p.description})` : ''}. Add a stack member or pick a larger model.`);
+  const unmappedConfigured = unmapped.filter((p) => p.description || p.mode !== 'unknown');
+  if (unmappedConfigured.length) {
+    const names = unmappedConfigured.slice(0, 5).map((p) => p.name).join(', ');
+    const more = unmappedConfigured.length > 5 ? `, and ${unmappedConfigured.length - 5} more` : '';
+    warnings.push(`No target port left for ${unmappedConfigured.length} configured source port(s) (${names}${more}). Add a stack member or pick a larger model.`);
   }
 
   const physical = slots.map((slot) => (assign.has(slot.name) ? carryOver(assign.get(slot.name), slot) : blankPort(slot)));
+  if (!physical.some((p) => p.sourceName != null)) {
+    warnings.push('This target has no source ports mapped to it; every port will ship administratively shut down.');
+  }
 
   // FortiLink VLAN interfaces are the FortiGate's gateway IPs, not switch SVIs.
   const isFgtGateway = (i) => i.kind === 'svi' && (i.extra || []).some((x) => x.startsWith('fortigate-gateway'));
@@ -96,9 +137,10 @@ function mapConfig(source, targetModelId, members = 1) {
     vendor: model.vendor, os: model.os, model: model.label, stackMembers: Math.min(members, model.maxMembers),
     interfaces: [...physical, ...logical], unparsed: [],
   });
+  remapLagIds(target.interfaces);
 
   withReferencedVlans(target);
   return { target, warnings, unmappedSource: unmapped.map((p) => p.name) };
 }
 
-module.exports = { mapConfig, byPosition, digits, carryOver, blankPort };
+module.exports = { mapConfig, byPosition, digits, carryOver, blankPort, remapLagIds };

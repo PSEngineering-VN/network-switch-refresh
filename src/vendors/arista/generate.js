@@ -19,9 +19,9 @@ function l2Lines(i, isLag) {
     if (i.accessVlan != null && i.accessVlan !== 1) out.push(`   switchport access vlan ${i.accessVlan}`);
     if (i.voiceVlan != null) out.push(`   ! NOTE: source voice VLAN ${i.voiceVlan} - EOS needs "switchport mode trunk phone" + "switchport phone vlan"; configure per EOS release`);
   } else if (i.mode === 'trunk') {
+    out.push('   switchport mode trunk');
     if (i.nativeVlan != null && i.nativeVlan !== 1) out.push(`   switchport trunk native vlan ${i.nativeVlan}`);
     if (i.allowedVlans !== 'all') out.push(`   switchport trunk allowed vlan ${i.allowedVlans.length ? formatVlanList(i.allowedVlans) : 'none'}`);
-    out.push('   switchport mode trunk');
   }
   if (!isLag && i.lag != null) {
     const mode = i.lagMode === 'passive' ? 'passive' : i.lagMode === 'static' ? 'on' : 'active';

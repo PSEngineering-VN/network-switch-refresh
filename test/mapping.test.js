@@ -34,6 +34,11 @@ test('catalog expands stacks', () => {
   assert.strictEqual(expandPorts('aruba-2930f-48g-poe', 2)[52].name, '2/1');
 });
 
+test('catalog clamps a bad member count (0 or negative) to 1 so expandPorts never returns zero ports', () => {
+  assert.deepStrictEqual(expandPorts('cisco-c9300-24p', 0), expandPorts('cisco-c9300-24p', 1));
+  assert.deepStrictEqual(expandPorts('cisco-c9300-24p', -3), expandPorts('cisco-c9300-24p', 1));
+});
+
 test('access and uplink ports land on matching target slots', () => {
   const { target, warnings } = mapConfig(sourceWith(24, 2), 'aruba-6300m-48g-poe', 1);
   const phys = target.interfaces.filter((i) => i.kind === 'physical');
@@ -58,6 +63,16 @@ test('overflow is reported, not dropped silently', () => {
   const { warnings, unmappedSource } = mapConfig(sourceWith(48, 0), 'cisco-c9300-24p', 1);
   assert.strictEqual(unmappedSource.length, 20); // 24 access + 4 uplink slots absorb 28
   assert.ok(warnings.some((w) => w.includes('No target port left')));
+});
+
+test('empty source leaves every target port unmapped, shut down, and warns', () => {
+  const emptySource = emptyConfig('cisco', 'ios');
+  emptySource.hostname = 'SRC';
+  const { target, warnings } = mapConfig(emptySource, 'cisco-c9300-24p', 1);
+  const phys = target.interfaces.filter((i) => i.kind === 'physical');
+  assert.ok(phys.length > 0);
+  assert.ok(phys.every((p) => p.enabled === false && p.sourceName === null));
+  assert.ok(warnings.some((w) => w.includes('no source ports mapped')));
 });
 
 test('workbook builds with template sheets', async () => {

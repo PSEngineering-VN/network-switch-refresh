@@ -113,9 +113,22 @@ test('parse: stack sample - member assignment and module/uplink ports', () => {
   const uplink1 = c.interfaces.find((i) => i.name === '49_MA-MOD-4X10G_1' && i.position.member === 1);
   assert.strictEqual(uplink1.uplink, true);
   assert.deepStrictEqual(uplink1.position, { member: 1, module: 1, port: 49 });
+  // "stack-link-a" is the stack interconnect, not a real uplink; flagged and excluded from mapping.
+  assert.strictEqual(uplink1.stackLink, true);
 
   const uplink2 = c.interfaces.find((i) => i.name === '49_MA-MOD-4X10G_1' && i.position.member === 2);
   assert.strictEqual(uplink2.lag, '2');
+  // "uplink-to-core" is a real LAG'd uplink, not a stack link.
+  assert.strictEqual(uplink2.stackLink, false);
+});
+
+test('mapConfig excludes stack-link ports from migration and warns', () => {
+  const c = meraki.parse(sample(STACK));
+  const model = MERAKI_MODELS[0];
+  const { target, warnings } = mapConfig(c, model.id, Math.min(c.stackMembers, model.maxMembers));
+  const migrated = target.interfaces.some((i) => i.kind === 'physical' && i.sourceName === '49_MA-MOD-4X10G_1' && i.description === 'stack-link-a');
+  assert.strictEqual(migrated, false);
+  assert.ok(warnings.some((w) => /stack-interconnect/i.test(w)));
 });
 
 // -------------------- generate + round trip --------------------

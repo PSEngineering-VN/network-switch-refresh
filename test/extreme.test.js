@@ -67,12 +67,13 @@ test('EXOS: hostname, vlans, credentials skipped', () => {
   assert.ok(!dump.includes('$5$redacted'));
 });
 
-test('EXOS: access port, trunk with voice, port list ranges/commas', () => {
+test('EXOS: access port with voice VLAN, port list ranges/commas', () => {
   const cfg = extreme.parse(sample(EXOS_SAMPLE));
   const p1 = byName(cfg, '1');
-  assert.strictEqual(p1.mode, 'trunk'); // vlan 1-24 untagged DATA + tagged VOICE
-  assert.strictEqual(p1.nativeVlan, 10);
-  assert.deepStrictEqual(p1.allowedVlans, [20]);
+  // vlan 1-24 untagged DATA + tagged VOICE is access+voice, not a trunk.
+  assert.strictEqual(p1.mode, 'access');
+  assert.strictEqual(p1.accessVlan, 10);
+  assert.deepStrictEqual(p1.allowedVlans, []);
   assert.strictEqual(p1.voiceVlan, 20);
   const p5 = byName(cfg, '5');
   assert.strictEqual(p5.description, 'USER-DESK-205');

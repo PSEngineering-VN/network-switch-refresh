@@ -13,6 +13,7 @@
  * @property {'physical'|'lag'|'svi'|'loopback'|'mgmt'|'other'} kind
  * @property {Position|null} position  Physical ports only.
  * @property {boolean} uplink        Fixed/modular uplink port (SFP+/10G+ uplink module), as opposed to a front-panel access port.
+ * @property {boolean} stackLink     Physical stack-interconnect port (e.g. Meraki "stack-link-a"); excluded from port mapping.
  * @property {string} description
  * @property {boolean} enabled        false when shutdown/disabled.
  * @property {'access'|'trunk'|'routed'|'unknown'} mode
@@ -56,7 +57,7 @@
 
 function emptyInterface(name, kind = 'physical') {
   return {
-    name, kind, position: null, uplink: false, description: '', enabled: true, mode: 'unknown',
+    name, kind, position: null, uplink: false, stackLink: false, description: '', enabled: true, mode: 'unknown',
     accessVlan: null, nativeVlan: null, voiceVlan: null, allowedVlans: [],
     lag: null, lagMode: null, speed: null, duplex: null,
     dhcpSnoopingTrust: false, igmpSnooping: true, edgePort: false, bpduGuard: false,
